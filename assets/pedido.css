@@ -89,3 +89,6 @@
 .sub-info b, .sub-pg b { color: var(--texto); }
 .sub-pg.ok { color: var(--verde-escuro); font-weight: 650; }
 .sub-pg.cobrar { color: var(--alerta); font-weight: 650; }
+.acomp .mais-itens { display: inline-block; margin: 2px 0 10px; padding: 4px 12px; border-radius: 999px; background: var(--trilho); color: var(--texto); font-size: 13.5px; font-weight: 700; text-decoration: none; }
+.grupo-pg .conta li b { white-space: normal; text-align: right; }
+.grupo-pg .quitado { margin-top: 12px; }
