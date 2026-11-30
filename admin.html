@@ -234,6 +234,7 @@
   .chips-nomes { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip-nome { min-height: 34px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--linha); background: #fff; font-size: 13.5px; font-weight: 650; color: var(--texto); }
   .chip-nome.feito { background: var(--verde-fundo); border-color: var(--verde); color: var(--verde-escuro); }
+  .chip-nome.parcial { border-color: var(--ouro); background: var(--trilho); }
   .chip-nome:disabled { opacity: 1; cursor: default; }
   .cores-pedido { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--fundo); }
   .cor-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 40px; }
@@ -1156,20 +1157,25 @@
   // Lista de cores no cartão: cada cor tem o seu +1 e o "✓ Todos" (concluí todas as peças desta cor).
   function blocoCores(p, emAndamento) {
     if (!temCores(p)) return null;
-    // Linhas com nome (ex.: chaveiros com o nome de cada pessoa): agrupadas por cor, cada nome uma etiqueta.
-    if (p.cores.every(c => c.texto)) {
+    // Linhas com detalhe além da cor (tamanho, nome/escrita): uma linha por cor e cada detalhe vira uma etiqueta.
+    // Ex.: "bege c/ dourado — 9 cm · 11 cm · 13 cm" ou "Rosa c/ branco — Nalva · Letícia · ...".
+    const detalhe = c => [c.tamanho, c.texto].filter(x => x && String(x).trim()).join(' · ');
+    if (p.cores.every(c => detalhe(c))) {
       const grupos = new Map();
-      p.cores.forEach((c, i) => { const k = [c.nome, c.tamanho].filter(Boolean).join(' · '); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push([c, i]); });
+      p.cores.forEach((c, i) => { const k = c.nome || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push([c, i]); });
       return el('div', { class: 'cores-pedido', role: 'list', 'aria-label': 'Peças do pedido' }, [...grupos].map(([k, itens]) => {
         const q = itens.reduce((t, [c]) => t + c.qtd, 0), f = itens.reduce((t, [c]) => t + c.feitos, 0);
         return el('div', { class: 'grupo-nomes', role: 'listitem' },
-          el('div', { class: 'gn-cab' }, k ? bolinha(itens[0][0].nome) : null, el('b', { text: k || 'Nomes' }),
+          el('div', { class: 'gn-cab' }, k ? bolinha(itens[0][0].nome) : null, el('b', { text: k || (itens.every(([c]) => c.texto) ? 'Nomes' : 'Peças') }),
             el('span', { class: 'qt' }, el('b', { text: nf.format(f) }), ` de ${nf.format(q)}`)),
           el('div', { class: 'chips-nomes' }, itens.map(([c, i]) => {
             const feito = c.feitos >= c.qtd;
-            return el('button', { type: 'button', class: 'chip-nome' + (feito ? ' feito' : ''), 'aria-pressed': String(feito), disabled: !emAndamento,
-              title: emAndamento ? (feito ? 'Tocar para desfazer' : 'Tocar quando ficar pronto') : '', onclick: () => mudarCor(p, i, feito ? 0 : c.qtd) },
-              (feito ? '✓ ' : '') + c.texto + (c.qtd > 1 ? ` ×${c.qtd}` : ''));
+            // 1 peça: toque marca/desmarca. Várias: cada toque soma 1 (cheia, o toque zera; o aviso tem "Desfazer").
+            const prox = c.qtd === 1 ? (feito ? 0 : 1) : (feito ? 0 : c.feitos + 1);
+            return el('button', { type: 'button', class: 'chip-nome' + (feito ? ' feito' : c.feitos > 0 ? ' parcial' : ''), 'aria-pressed': String(feito), disabled: !emAndamento,
+              'aria-label': `${detalhe(c)}: ${c.feitos} de ${c.qtd} pronto${c.qtd === 1 ? '' : 's'}`,
+              title: emAndamento ? (feito ? 'Tocar para desfazer' : c.qtd > 1 ? 'Tocar para somar 1 pronto' : 'Tocar quando ficar pronto') : '', onclick: () => mudarCor(p, i, prox) },
+              (feito ? '✓ ' : '') + detalhe(c) + (c.qtd > 1 ? ` ${c.feitos}/${c.qtd}` : ''));
           })),
           el('div', { class: 'mini-barra', 'aria-hidden': 'true' }, el('span', { style: `width:${Math.floor(f / q * 100)}%` })));
       }));
