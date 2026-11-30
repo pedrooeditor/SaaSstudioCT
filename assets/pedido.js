@@ -82,18 +82,19 @@
   const itensGrupo = p => [p, ...(p.subpedidos || [])].filter(x => x.etapa !== 'cancelado');
 
   // Subpedidos: o mesmo cliente pediu outras coisas. Aqui só o andamento; o pagamento é um valor só, mais abaixo.
-  function cartaoSubpedidos(p) {
+  function cartaoSubpedidos(p, abrirItem) {
     const subs = (p.subpedidos || []).filter(s => s.etapa !== 'cancelado');
     if (!subs.length) return null;
     const itens = subs.map(s => {
       const etapa = etapaDe(s), pronto = prontoOuEntregue(s);
       const pct = pronto ? 100 : Math.floor(s.feitos / s.quantidade * 100);
-      return el('div', { class: 'sub-item' },
+      return el('button', { class: 'sub-item', type: 'button', 'aria-label': `Ver o andamento de ${s.titulo}`, onclick: () => abrirItem(s.numero) },
         el('div', { class: 'linha-tag' }, s.tipo ? el('span', { class: 'tipo', text: s.tipo }) : el('span'), el('span', { class: 'numero', text: `Pedido nº ${s.numero}` })),
         el('h3', { text: s.titulo }),
         el('div', { class: 'barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(s.quantidade), 'aria-valuenow': String(pronto ? s.quantidade : s.feitos), 'aria-label': `${pct}% pronto` }, el('span', { style: `width:${pct}%` })),
         el('p', { class: 'sub-info' }, el('b', { text: `${nf.format(pronto ? s.quantidade : s.feitos)} de ${nf.format(s.quantidade)}` }), ` prontos · ${CT.nomeEtapa(etapa, s.envio)}`,
-          !pronto && etapa === 'producao' ? ` · previsão ${CT.quando(s.termino)}` : ''));
+          !pronto && etapa === 'producao' ? ` · previsão ${CT.quando(s.termino)}` : ''),
+        el('span', { class: 'ver-item', text: 'Ver andamento ›' }));
     });
     return el('section', { class: 'cartao bloco subpedidos', id: 'subpedidos' },
       el('h2', { text: subs.length === 1 ? 'Também no seu pedido' : `Também no seu pedido (${subs.length})` }), ...itens);
@@ -153,6 +154,20 @@
   }
 
   function telaPedido(alvo, p, o = {}) {
+    if (alvo._itemAberto && !o.dentroDe) {
+      const s = (p.subpedidos || []).find(x => x.numero === alvo._itemAberto);
+      if (s) {
+        const item = Object.assign({}, s, { estudio: p.estudio, cliente: '', whatsapp: p.whatsapp, mensagem: '', atualizado_em: p.atualizado_em,
+          ritmo_horas: null, subpedidos: [], pagamento: null });
+        telaPedido(alvo, item, Object.assign({}, o, { dentroDe: p }));
+        const voltar = el('button', { class: 'voltar-grupo', type: 'button', text: `← Voltar para o pedido completo (nº ${p.numero})`,
+          onclick: () => { alvo._itemAberto = null; telaPedido(alvo, p, o); const d = alvo.querySelector('#subpedidos'); if (d) d.scrollIntoView({ block: 'start' }); } });
+        const topo = alvo.querySelector('.topo');
+        if (topo) topo.after(voltar); else alvo.prepend(voltar);
+        return;
+      }
+      alvo._itemAberto = null;
+    }
     const estudio = p.estudio || { nome: '' };
     const agora = o.agora || Date.now();
     const tipos = CT.envios(estudio), envio = tipos[p.envio] || tipos.entrega;
@@ -188,6 +203,9 @@
 
     let faixa = null;
     if (etapa === 'cancelado') faixa = el('div', { class: 'faixa perigo', text: 'Este pedido foi cancelado. Fale com a gente se tiver dúvidas.' });
+    else if (o.dentroDe && pronto) faixa = el('div', { class: 'faixa feito' }, el('i', { class: 'visto', text: '✓' }),
+      el('div', {}, el('b', { text: etapa === 'entregue' ? envio.fimMsg : 'Este item está pronto!' }),
+        etapa === 'entregue' ? null : el('span', { text: `Ele vai junto com o restante do pedido nº ${o.dentroDe.numero}.` })));
     else if (etapa === 'pronto' && !grupoPronto) faixa = el('div', { class: 'faixa feito' }, el('i', { class: 'visto', text: '✓' }),
       el('div', {}, el('b', { text: 'Este item está pronto!' }), el('span', { text: 'Os outros itens do seu pedido ainda estão sendo produzidos.' })));
     else if (etapa === 'pronto') faixa = el('div', { class: 'faixa feito' }, el('i', { class: 'visto', text: '✓' }),
@@ -219,7 +237,7 @@
       : null;
     // O que pede ação do cliente (pagar) vem antes das etapas; o resumo do pagamento vem depois da produção.
     const pedeAcao = devePagar || (pagamento && pagamento.classList.contains('pagar'));
-    const subpedidos = cartaoSubpedidos(p);
+    const subpedidos = cartaoSubpedidos(p, n => { alvo._itemAberto = n; telaPedido(alvo, p, o); scrollTo({ top: 0 }); });
     const nSubs = (p.subpedidos || []).filter(x => x.etapa !== 'cancelado').length;
 
     alvo.classList.add('acomp');
@@ -231,14 +249,16 @@
           p.numero ? el('span', { class: 'numero', text: `Pedido nº ${p.numero}` }) : null),
         el('h1', { class: 'titulo', text: p.titulo }),
         p.cliente ? el('p', { class: 'ola', text: `Olá, ${p.cliente}! Veja como está o seu pedido.` }) : null,
-        nSubs ? el('a', { class: 'mais-itens', href: '#subpedidos', text: `+ ${nSubs === 1 ? '1 item' : nSubs + ' itens'} neste pedido ↓` }) : null,
+        o.dentroDe ? el('p', { class: 'ola', text: `Este item faz parte do seu pedido nº ${o.dentroDe.numero} (${o.dentroDe.titulo}).` }) : null,
+        nSubs ? el('button', { class: 'mais-itens', type: 'button', text: `+ ${nSubs === 1 ? '1 item' : nSubs + ' itens'} neste pedido ↓`,
+          onclick: () => { const d = alvo.querySelector('#subpedidos'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }) : null,
         el('div', { class: 'progresso' }, CT.impressora(pct, estadoImp, de),
           el('div', { class: 'lado' },
             el('div', { class: 'pct' }, el('b', { text: `${pct}%` }), el('span', { text: rotuloPct })),
             el('div', { class: 'numeros' },
               el('div', { class: 'num' }, el('span', { text: 'Prontos' }), el('b', { text: nf.format(p.feitos) })),
               el('div', { class: 'num' }, el('span', { text: 'Faltam' }), el('b', { text: nf.format(faltam) })),
-              el('div', { class: 'num' }, el('span', { text: 'Total do pedido' }), el('b', { text: nf.format(p.quantidade) })))))),
+              el('div', { class: 'num' }, el('span', { text: o.dentroDe ? 'Total deste item' : 'Total do pedido' }), el('b', { text: nf.format(p.quantidade) })))))),
       faixa,
       pedeAcao ? pagamento : null,
       etapa === 'cancelado' ? null : el('section', { class: 'cartao' }, etapas,

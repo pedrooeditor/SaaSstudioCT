@@ -98,3 +98,9 @@
 .grupo-pg .conta li.item-cab small { color: var(--suave); font-size: 12.5px; white-space: nowrap; }
 .grupo-pg .conta li:not(.item-cab):not(.total) span { padding-left: 10px; }
 .grupo-pg .conta li.subtotal span { color: var(--texto); font-weight: 650; }
+button.sub-item { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.sub-item:hover, button.sub-item:focus-visible { border-color: var(--cor); }
+.sub-item .ver-item { justify-self: end; font-size: 13.5px; font-weight: 700; color: var(--cor); }
+button.mais-itens { border: 0; cursor: pointer; font-family: inherit; }
+.voltar-grupo { display: block; width: 100%; margin: 0 0 12px; min-height: 46px; padding: 0 14px; border: 1px solid var(--linha); border-radius: 14px;
+  background: var(--cartao); color: var(--texto); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
