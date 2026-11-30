@@ -77,60 +77,70 @@
         linha('A pagar quando ficar pronto', R(pg.aReceber), 'total')));
   }
 
-  // Situação de pagamento de um item (o pedido principal ou um subpedido).
-  function situacaoPg(item) {
-    const pg = CT.pagamento(item.pagamento);
-    if (!pg || item.etapa === 'cancelado') return null;
-    const etapa = ['pausado', 'acabamento'].includes(item.etapa) ? 'producao' : item.etapa;
-    if (pg.quitado) return { pg, pago: pg.geral, agora: 0, depois: 0, texto: 'pago ✓', classe: 'ok' };
-    const pagoSinal = pg.sinalPago ? pg.sinal : 0;
-    if (etapa === 'pronto' || etapa === 'entregue') return { pg, pago: pagoSinal, agora: pg.aReceber, depois: 0, texto: `a pagar agora: ${CT.dinheiro(pg.aReceber)}`, classe: 'cobrar' };
-    if (pg.temSinal && !pg.sinalPago && etapa === 'fila') return { pg, pago: 0, agora: pg.sinal, depois: pg.depoisDoSinal, texto: `sinal agora: ${CT.dinheiro(pg.sinal)}`, classe: 'cobrar' };
-    return { pg, pago: pagoSinal, agora: 0, depois: pg.aReceber, texto: `a pagar quando ficar pronto: ${CT.dinheiro(pg.aReceber)}`, classe: '' };
-  }
+  const etapaDe = x => ['pausado', 'acabamento'].includes(x.etapa) ? 'producao' : x.etapa;
+  const prontoOuEntregue = x => ['pronto', 'entregue'].includes(etapaDe(x));
+  const itensGrupo = p => [p, ...(p.subpedidos || [])].filter(x => x.etapa !== 'cancelado');
 
-  // Subpedidos: o mesmo cliente pediu outras coisas. Cada um com o seu andamento.
+  // Subpedidos: o mesmo cliente pediu outras coisas. Aqui só o andamento; o pagamento é um valor só, mais abaixo.
   function cartaoSubpedidos(p) {
     const subs = (p.subpedidos || []).filter(s => s.etapa !== 'cancelado');
     if (!subs.length) return null;
     const itens = subs.map(s => {
-      const etapa = ['pausado', 'acabamento'].includes(s.etapa) ? 'producao' : s.etapa;
-      const pronto = etapa === 'pronto' || etapa === 'entregue';
+      const etapa = etapaDe(s), pronto = prontoOuEntregue(s);
       const pct = pronto ? 100 : Math.floor(s.feitos / s.quantidade * 100);
-      const sit = situacaoPg(s);
-      const esperaSinal = Boolean(sit && /sinal/.test(sit.texto));
       return el('div', { class: 'sub-item' },
         el('div', { class: 'linha-tag' }, s.tipo ? el('span', { class: 'tipo', text: s.tipo }) : el('span'), el('span', { class: 'numero', text: `Pedido nº ${s.numero}` })),
         el('h3', { text: s.titulo }),
         el('div', { class: 'barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(s.quantidade), 'aria-valuenow': String(pronto ? s.quantidade : s.feitos), 'aria-label': `${pct}% pronto` }, el('span', { style: `width:${pct}%` })),
         el('p', { class: 'sub-info' }, el('b', { text: `${nf.format(pronto ? s.quantidade : s.feitos)} de ${nf.format(s.quantidade)}` }), ` prontos · ${CT.nomeEtapa(etapa, s.envio)}`,
-          !pronto && !esperaSinal && etapa !== 'cancelado' ? ` · previsão ${CT.quando(s.termino)}` : ''),
-        sit ? el('p', { class: 'sub-pg ' + sit.classe, text: sit.texto }) : null);
+          !pronto && etapa === 'producao' ? ` · previsão ${CT.quando(s.termino)}` : ''));
     });
     return el('section', { class: 'cartao bloco subpedidos', id: 'subpedidos' },
       el('h2', { text: subs.length === 1 ? 'Também no seu pedido' : `Também no seu pedido (${subs.length})` }), ...itens);
   }
 
-  // Pagamento de tudo (pedido principal + subpedidos) num quadro só, com a chave Pix uma vez.
+  // Linhas de um item na conta: por cor/tamanho (até 4 linhas) ou o item inteiro, com o preço de cada um.
+  function linhasItem(item, pg) {
+    const R = CT.dinheiro, unit = pg.valor / item.quantidade, exato = Math.abs(unit * 100 - Math.round(unit * 100)) < 1e-6;
+    const cores = Array.isArray(item.cores) && item.cores.length && item.cores.length <= 4 ? item.cores : null;
+    const rot = c => [c.nome, c.tamanho].filter(x => x && String(x).trim()).join(' · ');
+    const linhas = (cores || [{ qtd: item.quantidade }]).map(c => {
+      const nome = cores ? rot(c) : item.titulo;
+      const valor = exato ? Math.round(unit * c.qtd * 100) / 100 : cores ? null : pg.valor;
+      return linha(`${nf.format(c.qtd)} × ${nome}` + (exato ? ` (${R(unit)} cada)` : ''), valor == null ? '' : R(valor));
+    });
+    if (!exato && cores) linhas.push(linha('Valor', R(pg.valor)));
+    if (pg.frete > 0) linhas.push(linha('Frete', R(pg.frete)));
+    return linhas;
+  }
+
+  // Pagamento do pedido completo (principal + subpedidos): um valor só.
+  // A chave Pix aparece quando o pedido completo está pronto (ou para o sinal, se o estúdio cobra sinal para começar).
+  function contaGrupo(p) {
+    const itens = itensGrupo(p).map(x => ({ x, pg: CT.pagamento(x.pagamento) })).filter(i => i.pg);
+    const total = itens.reduce((t, i) => t + i.pg.geral, 0);
+    const pago = itens.reduce((t, i) => t + (i.pg.quitado ? i.pg.geral : i.pg.sinalPago ? i.pg.sinal : 0), 0);
+    const sinal = itens.reduce((t, i) => t + (i.pg.temSinal && !i.pg.sinalPago && !i.pg.quitado && etapaDe(i.x) === 'fila' ? i.pg.sinal : 0), 0);
+    const falta = Math.round((total - pago) * 100) / 100, tudoPronto = itensGrupo(p).every(prontoOuEntregue);
+    return { itens, total, pago, falta, tudoPronto, agora: falta <= 0 ? 0 : tudoPronto ? falta : Math.min(sinal, falta) };
+  }
   function cartaoPagamentoGrupo(p, o) {
-    const itens = [p, ...(p.subpedidos || [])].map(x => ({ x, sit: situacaoPg(x) })).filter(i => i.sit);
-    if (!itens.length) return null;
-    const R = CT.dinheiro, soma = k => itens.reduce((t, i) => t + i.sit[k], 0);
-    const total = itens.reduce((t, i) => t + i.sit.pg.geral, 0), pago = soma('pago'), agora = soma('agora'), depois = soma('depois');
-    const comPix = itens.find(i => i.sit.pg.pixChave);
-    const comprovante = agora > 0 && (p.whatsapp || o.demo)
+    const c = contaGrupo(p);
+    if (!c.itens.length) return null;
+    const R = CT.dinheiro, comPix = c.itens.find(i => i.pg.pixChave);
+    const comprovante = c.agora > 0 && (p.whatsapp || o.demo)
       ? botao(o, 'btn', 'Enviar comprovante pelo WhatsApp', CT.linkWhats(p.whatsapp, `Oi! Segue o comprovante do pagamento do pedido nº ${p.numero} (${p.titulo}).`)) : null;
-    return el('section', { class: 'cartao bloco grupo-pg' + (agora > 0 ? ' pagar' : '') },
-      el('h2', { text: agora > 0 ? 'Pagamento' : 'Pagamento do pedido completo' }),
-      agora > 0 ? [el('div', { class: 'valor-grande', text: R(agora) }), el('p', { class: 'valor-sub', text: 'A pagar agora.' })] : null,
+    return el('section', { class: 'cartao bloco grupo-pg' + (c.agora > 0 ? ' pagar' : '') },
+      el('h2', { text: c.agora > 0 && c.tudoPronto ? 'Pedido completo pronto: pagamento' : c.agora > 0 ? 'Sinal para começar' : 'Pagamento' }),
+      c.agora > 0 ? [el('div', { class: 'valor-grande', text: R(c.agora) }),
+        el('p', { class: 'valor-sub', text: c.tudoPronto ? 'Valor total para pagar agora, de uma vez só.' : 'A produção começa assim que o sinal for confirmado. O restante você paga quando tudo ficar pronto.' })]
+        : c.falta > 0 ? el('p', { class: 'valor-sub', text: 'Você paga tudo de uma vez, quando o pedido completo ficar pronto.' }) : null,
       el('ul', { class: 'conta' },
-        itens.map(i => el('li', { class: i.sit.classe === 'ok' ? 'pago' : '' }, el('span', { text: `${i.x.titulo} (nº ${i.x.numero})` }), el('b', { text: `${R(i.sit.pg.geral)} · ${i.sit.classe === 'ok' ? 'pago ✓' : i.sit.agora > 0 ? 'agora' : 'quando ficar pronto'}` }))),
-        el('li', { class: 'total' }, el('span', { text: 'Total do pedido completo' }), el('b', { text: R(total) })),
-        pago > 0 ? el('li', { class: 'pago' }, el('span', { text: 'Já pago' }), el('b', { text: R(pago) })) : null,
-        agora > 0 ? el('li', {}, el('span', { text: 'A pagar agora' }), el('b', { text: R(agora) })) : null,
-        depois > 0 ? el('li', {}, el('span', { text: 'A pagar quando ficar pronto' }), el('b', { text: R(depois) })) : null),
-      pago >= total ? el('div', { class: 'quitado' }, el('i', { text: '✓' }), `Tudo pago · ${R(total)}`) : null,
-      agora > 0 && comPix ? caixaPix(comPix.sit.pg, o) : agora > 0 ? el('p', { class: 'aviso-pg', text: 'Combine o pagamento com a gente pelo WhatsApp.' }) : null,
+        c.itens.map(i => [el('li', { class: 'item-cab' }, el('span', { text: `${i.x.titulo}` }), el('small', { text: `nº ${i.x.numero}` })), ...linhasItem(i.x, i.pg)]),
+        el('li', { class: 'total' }, el('span', { text: 'Total do pedido' }), el('b', { text: R(c.total) })),
+        c.pago > 0 && c.falta > 0 ? [linha('Já pago', R(c.pago), 'pago'), linha('Falta pagar', R(c.falta))] : null),
+      c.falta <= 0 ? el('div', { class: 'quitado' }, el('i', { text: '✓' }), `Tudo pago · ${R(c.total)}`) : null,
+      c.agora > 0 ? (comPix ? caixaPix(comPix.pg, o) : el('p', { class: 'aviso-pg', text: 'Combine o pagamento com a gente pelo WhatsApp.' })) : null,
       comprovante);
   }
 
@@ -144,7 +154,9 @@
     const faltam = p.quantidade - p.feitos;
     const pg = CT.pagamento(p.pagamento);
     const esperaSinal = Boolean(pg && pg.temSinal && !pg.sinalPago && !pg.quitado && etapa === 'fila');
-    const devePagar = Boolean(pg && !pg.quitado && etapa === 'pronto');
+    const temSubs = (p.subpedidos || []).some(x => x.etapa !== 'cancelado');
+    const grupoPronto = !temSubs || itensGrupo(p).every(prontoOuEntregue);
+    const devePagar = temSubs ? Boolean(etapa === 'pronto' && grupoPronto && contaGrupo(p).falta > 0) : Boolean(pg && !pg.quitado && etapa === 'pronto');
 
     const topo = o.semTopo ? null : el('header', { class: 'topo' },
       estudio.nome ? CT.logoEstudio(estudio, 104) : null,
@@ -168,6 +180,8 @@
 
     let faixa = null;
     if (etapa === 'cancelado') faixa = el('div', { class: 'faixa perigo', text: 'Este pedido foi cancelado. Fale com a gente se tiver dúvidas.' });
+    else if (etapa === 'pronto' && !grupoPronto) faixa = el('div', { class: 'faixa feito' }, el('i', { class: 'visto', text: '✓' }),
+      el('div', {}, el('b', { text: 'Este item está pronto!' }), el('span', { text: 'Os outros itens do seu pedido ainda estão sendo produzidos.' })));
     else if (etapa === 'pronto') faixa = el('div', { class: 'faixa feito' }, el('i', { class: 'visto', text: '✓' }),
       el('div', {}, el('b', { text: envio.prontoTitulo }), el('span', { text: devePagar ? `Falta só o pagamento para liberarmos ${envio.liberar}.` : envio.prontoSub })));
     else if (etapa === 'entregue') faixa = el('div', { class: 'faixa feito' }, el('i', { class: 'visto', text: '✓' }), el('div', {}, el('b', { text: envio.fimMsg })));
@@ -188,7 +202,6 @@
         el('p', { class: 'detalhe', style: 'margin:0' }, el('b', { text: envio.nome + ': ' }), envio.prazo));
     }
 
-    const temSubs = (p.subpedidos || []).some(x => x.etapa !== 'cancelado');
     const pagamento = temSubs ? cartaoPagamentoGrupo(p, o) : cartaoPagamento(p, etapa, envio, o);
     const recado = p.mensagem && p.mensagem.trim()
       ? el('section', { class: 'cartao bloco recado' }, el('h2', { text: estudio.nome ? `Recado de ${estudio.nome}` : 'Recado' }), el('p', { text: p.mensagem }))

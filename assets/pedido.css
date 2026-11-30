@@ -92,3 +92,8 @@
 .acomp .mais-itens { display: inline-block; margin: 2px 0 10px; padding: 4px 12px; border-radius: 999px; background: var(--trilho); color: var(--texto); font-size: 13.5px; font-weight: 700; text-decoration: none; }
 .grupo-pg .conta li b { white-space: normal; text-align: right; }
 .grupo-pg .quitado { margin-top: 12px; }
+.grupo-pg .conta li.item-cab { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--linha); }
+.grupo-pg .conta li.item-cab:first-child { margin-top: 0; padding-top: 0; border: 0; }
+.grupo-pg .conta li.item-cab span { color: var(--texto); font-weight: 700; }
+.grupo-pg .conta li.item-cab small { color: var(--suave); font-size: 12.5px; white-space: nowrap; }
+.grupo-pg .conta li:not(.item-cab):not(.total) span { padding-left: 10px; }

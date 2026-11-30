@@ -83,6 +83,7 @@
   .total-grupo small { color: var(--suave); font-size: 13px; }
   .total-grupo small b { color: var(--texto); }
   .total-grupo .ok { color: var(--verde-escuro); font-weight: 650; }
+  .total-grupo .btn { margin-top: 6px; min-height: 44px; }
   .subs-lista { display: grid; gap: 10px; padding-left: 10px; border-left: 3px solid var(--linha); }
   .pedido.subpedido { background: var(--fundo); box-shadow: none; border: 1px solid var(--linha); padding: 12px; }
   .pedido-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
@@ -870,7 +871,16 @@
   // Quem está devendo: pedidos prontos ou entregues sem o pagamento, e os que esperam o sinal para começar.
   function devedores() {
     const ordem = { entregue: 0, pronto: 1 };
-    return pedidos.map(p => {
+    return principais().map(p => {
+      if (filhosDe(p).length) {
+        const itens = grupo(p).filter(x => x.etapa !== 'cancelado'), gs = itens.map(pgDe).filter(Boolean);
+        const falta = itens.reduce((t, x) => { const g = pgDe(x); return t + (g && !g.quitado ? g.aReceber : 0); }, 0);
+        const sinal = itens.reduce((t, x) => t + (esperaSinal(x) ? pgDe(x).sinal : 0), 0);
+        if (!gs.length || falta <= 0) return null;
+        if (itens.every(x => fimEtapa(x.etapa))) return { p, valor: falta, motivo: 'pedido completo pronto, falta pagar', grupo: true };
+        if (sinal > 0) return { p, valor: sinal, motivo: 'falta o sinal para começar', grupo: true };
+        return null;
+      }
       const g = pgDe(p); if (!g || g.quitado || p.etapa === 'cancelado') return null;
       if (p.etapa === 'pronto' || p.etapa === 'entregue') return { p, valor: g.aReceber, motivo: p.etapa === 'entregue' ? `${envioDe(p).final.toLowerCase()}, falta pagar` : 'pronto, falta pagar' };
       if (esperaSinal(p)) return { p, valor: g.sinal, motivo: 'falta o sinal para começar' };
@@ -879,8 +889,11 @@
   }
   function mensagemCobranca(d) {
     const p = d.p, e = estudio(), primeiro = (p.cliente || '').trim().split(/\s+/)[0], valor = CT.dinheiro(d.valor);
+    const nomes = d.grupo ? grupo(p).map(x => x.titulo).join(' + ') : p.titulo;
     const linhas = [`Olá${primeiro ? ', ' + primeiro : ''}! Aqui é da ${e.nome}.`, '',
-      p.etapa === 'pronto' ? `Seu pedido nº ${p.numero} (${p.titulo}) está pronto! Falta só o pagamento de ${valor}.`
+      d.grupo && !/sinal/.test(d.motivo) ? `Seu pedido nº ${p.numero} (${nomes}) está completo e pronto! O valor total é ${valor}.`
+        : d.grupo ? `Para começarmos a produção do seu pedido nº ${p.numero} (${nomes}), falta o sinal de ${valor}.`
+        : p.etapa === 'pronto' ? `Seu pedido nº ${p.numero} (${p.titulo}) está pronto! Falta só o pagamento de ${valor}.`
         : p.etapa === 'entregue' ? `Passando para lembrar do pagamento do seu pedido nº ${p.numero} (${p.titulo}): ${valor}.`
           : `Para começarmos a produção do seu pedido nº ${p.numero} (${p.titulo}), falta o sinal de ${valor}.`];
     if (e.pix_chave) linhas.push('', `Chave Pix: ${e.pix_chave}${e.pix_nome ? ` (${e.pix_nome})` : ''}`);
@@ -1034,7 +1047,19 @@
     return el('div', { class: 'total-grupo' },
       el('div', {}, el('span', { text: 'Total com subpedidos' }), el('b', { text: R(total) })),
       el('small', {}, recebido > 0 ? [el('span', { class: 'ok', text: `recebido ${R(recebido)}` }), ' · '] : null,
-        falta > 0 ? ['a receber ', el('b', { text: R(falta) })] : el('span', { class: 'ok', text: 'tudo pago ✓' })));
+        falta > 0 ? ['a receber ', el('b', { text: R(falta) })] : el('span', { class: 'ok', text: 'tudo pago ✓' })),
+      falta > 0 ? el('button', { class: 'btn btn-verde', type: 'button', text: `✓ Recebi tudo (${R(falta)})`, onclick: () => receberTudo(p) }) : null);
+  }
+  const emGrupo = p => Boolean(paiDe(p) || filhosDe(p).length);
+  // "Recebi tudo": marca como pago o principal e os subpedidos que faltam, de uma vez.
+  async function receberTudo(p) {
+    const faltam = grupo(p).filter(x => x.etapa !== 'cancelado' && pgDe(x) && !pgDe(x).quitado);
+    try {
+      for (const x of faltam) await salvarPedido(x.id, { quitado: true });
+      desenhar();
+      aviso(`Pedido nº ${p.numero}: pagamento de tudo recebido. O cliente já vê "Tudo pago".`, false, { rotulo: 'Desfazer',
+        fn: async () => { try { for (const x of faltam) await salvarPedido(x.id, { quitado: false }); } catch (e) { aviso(erroAmigavel(e), true); } desenhar(); } });
+    } catch (e) { desenhar(); aviso(erroAmigavel(e), true); }
   }
   // Pedido principal pronto, mas com subpedido ainda em produção: a entrega espera o grupo todo.
   const esperaSubs = p => filhosDe(p).some(f => !fimEtapa(f.etapa));
@@ -1056,6 +1081,8 @@
     const pg = pgDe(p), R = CT.dinheiro, emAndamento = !fimEtapa(p.etapa);
     if (pg && pg.temSinal && !pg.sinalPago && !pg.quitado && emAndamento) return [`✓ Sinal recebido (${R(pg.sinal)})`, 'btn-verde', () => receberSinal(p)];
     if (emAndamento) return ['✓ Pronto', 'btn-cor', () => marcarPronto(p)];
+    // Pedido com subpedidos: o pagamento é um só ("Recebi tudo", no total do grupo) e a entrega sai pelo principal, com tudo junto.
+    if (emGrupo(p)) return !paiDe(p) && p.etapa === 'pronto' && !esperaSubs(p) ? [`✓ Marcar tudo como ${envioDe(p).final.toLowerCase()}`, 'btn-cor', () => marcarEntregue(p)] : null;
     if (pg && !pg.quitado && (p.etapa === 'pronto' || p.etapa === 'entregue')) return [`✓ Pagamento recebido (${R(pg.aReceber)})`, 'btn-verde', () => receberPagamento(p)];
     if (p.etapa === 'pronto' && !esperaSubs(p)) return [`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, 'btn-cor', () => marcarEntregue(p)];
     return null;
@@ -1080,6 +1107,7 @@
       !p.pai_id ? item('➕ Adicionar subpedido (mesmo cliente)', () => abrirPedido(null, p)) : null,
       paiDe(p) ? item(`↩ Separar do pedido nº ${paiDe(p).numero}`, () => separarSubpedido(p)) : null,
       emAndamento && principal && principal[0] !== '✓ Pronto' ? item('✓ Marcar como pronto', () => marcarPronto(p)) : null,
+      emGrupo(p) && pgDe(p) && !pgDe(p).quitado && fimEtapa(p.etapa) && p.etapa !== 'cancelado' ? item(`✓ Pagamento recebido só deste item (${CT.dinheiro(pgDe(p).aReceber)})`, () => receberPagamento(p)) : null,
       p.etapa === 'pronto' && !esperaSubs(p) && principal && !/Marcar como/.test(principal[0]) ? item(`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, () => marcarEntregue(p)) : null
     ].filter(Boolean));
     abrir(d);
@@ -1161,11 +1189,13 @@
     } catch (e) { aviso(erroAmigavel(e), true); }
   }
   async function marcarEntregue(p) {
+    const juntos = [p, ...filhosDe(p).filter(f => f.etapa === 'pronto')];
     try {
-      await salvarPedido(p.id, { etapa: 'entregue' });
+      for (const x of juntos) await salvarPedido(x.id, { etapa: 'entregue' });
       desenhar();
-      aviso(`${p.titulo}: marcado como ${envioDe(p).final.toLowerCase()}.`, false, { rotulo: 'Desfazer', fn: () => salvarPedido(p.id, { etapa: 'pronto' }).then(desenhar, e => aviso(erroAmigavel(e), true)) });
-    } catch (e) { aviso(erroAmigavel(e), true); }
+      aviso(`${p.titulo}${juntos.length > 1 ? ' e subpedidos' : ''}: marcado como ${envioDe(p).final.toLowerCase()}.`, false, { rotulo: 'Desfazer',
+        fn: async () => { try { for (const x of juntos) await salvarPedido(x.id, { etapa: 'pronto' }); } catch (e) { aviso(erroAmigavel(e), true); } desenhar(); } });
+    } catch (e) { desenhar(); aviso(erroAmigavel(e), true); }
   }
 
   /* ---------- criar / editar ---------- */

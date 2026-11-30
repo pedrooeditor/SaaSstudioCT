@@ -1151,10 +1151,14 @@ begin
     'estudio', json_build_object('nome', e.nome, 'cor', e.cor,
       'logo', case when p_logo_tenho is not null and md5(e.logo) = p_logo_tenho then null else e.logo end,
       'logo_md5', md5(e.logo), 'prazo_entrega', e.prazo_entrega, 'prazo_correios', e.prazo_correios),
+    -- Com subpedidos (v13), a conta do pedido completo mostra as linhas de cada item (cor/tamanho e quantidade).
+    'cores', case when exists (select 1 from ct_pedidos s where s.pai_id = p.id) then
+      (select json_agg(json_build_object('nome', c ->> 'nome', 'tamanho', c ->> 'tamanho', 'qtd', (c ->> 'qtd')::int)) from jsonb_array_elements(p.cores) c) end,
     -- Subpedidos (v11): cada um com o seu andamento e o seu pagamento.
     'subpedidos', case when p.pai_id is null then coalesce((select json_agg(json_build_object(
         'numero', s.numero, 'titulo', s.titulo, 'tipo', s.tipo, 'quantidade', s.quantidade, 'feitos', s.feitos,
         'etapa', s.etapa, 'envio', s.envio, 'termino', s.inicio + make_interval(secs => s.prazo_horas * 3600),
+        'cores', (select json_agg(json_build_object('nome', c ->> 'nome', 'tamanho', c ->> 'tamanho', 'qtd', (c ->> 'qtd')::int)) from jsonb_array_elements(s.cores) c),
         'pagamento', case when s.valor is not null then json_build_object('valor', s.valor, 'frete', coalesce(s.frete, 0),
           'sinal_pct', coalesce(s.sinal_pct, 0), 'sinal_pago', s.sinal_pago, 'quitado', s.quitado,
           'pix_chave', e.pix_chave, 'pix_nome', e.pix_nome) end) order by s.numero)
