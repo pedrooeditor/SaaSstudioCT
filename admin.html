@@ -8,6 +8,11 @@
 <meta name="theme-color" content="#F7F5FF">
 <link rel="icon" type="image/svg+xml" href="assets/nexo.svg">
 <link rel="apple-touch-icon" href="assets/nexo-apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nexo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="assets/estilo.css?v=9">
 <link rel="stylesheet" href="assets/nexo.css?v=1">
 <style>
@@ -35,6 +40,28 @@
   .kpi.recebido b { color: var(--verde-escuro); }
   .kpi.a-receber b { color: var(--alerta); }
   .nota-analise { margin: 0; color: var(--suave); font-size: 12.5px; }
+  .kpi .comp { font-weight: 650; color: var(--suave); }
+  .kpi .comp.sobe { color: var(--verde-escuro); }
+  .kpi .comp.desce { color: var(--perigo); }
+  /* Gráfico: uma barra por dia (7 e 30 dias) ou por semana (90 dias), na cor do estúdio. */
+  .grafico-analise { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: var(--fundo); border: 1px solid var(--linha); }
+  .graf-topo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 13.5px; }
+  .graf-topo span { color: var(--suave); }
+  .barras-g { display: flex; align-items: flex-end; gap: 2px; height: 118px; border-bottom: 1px solid var(--linha); }
+  .barras-g button { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .barras-g button i { display: block; width: 100%; max-width: 24px; height: var(--h); background: var(--cor); border-radius: 4px 4px 0 0; }
+  .barras-g button.zero i { height: 0; }
+  .barras-g.com-sel button:not(.sel) i { opacity: .45; }
+  .barras-g button:focus-visible { outline: 2px solid var(--texto); outline-offset: 1px; border-radius: 4px; }
+  .eixo-g { display: flex; justify-content: space-between; font: 500 11px var(--nexo-mono); color: var(--suave); }
+  .devendo { display: grid; gap: 8px; }
+  .devendo h3 { margin: 4px 0 0; font-size: 16px; display: flex; justify-content: space-between; gap: 10px; }
+  .devendo h3 span { color: var(--alerta); }
+  .dev-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--fundo); border: 1px solid var(--linha); }
+  .dev-item div { flex: 1; min-width: 0; display: grid; }
+  .dev-item small { color: var(--suave); font-size: 12.5px; }
+  .dev-item .btn { flex: none; min-height: 40px; padding: 0 14px; font-size: 14px; }
+  .dev-vazio { margin: 0; color: var(--suave); font-size: 14px; }
   .total-analise { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--verde-fundo); color: var(--verde-escuro); font-weight: 650; font-size: 14.5px; }
   .busca { position: relative; display: block; margin-bottom: 14px; }
   .busca input { width: 100%; min-height: 46px; padding: 0 14px 0 40px; border: 1px solid var(--linha); border-radius: 12px; background: var(--cartao); font-size: 16px; }
@@ -53,6 +80,19 @@
   .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
   .acoes .btn { min-height: 42px; padding: 0 12px; font-size: 14px; }
   .acoes .grande { flex: 1 1 160px; min-height: 46px; font-size: 15px; }
+  /* Cartão enxuto: atalhos de produção, uma ação principal grande e o resto no "⋯". */
+  .acoes .linha-principal { display: flex; gap: 8px; flex: 1 1 230px; }
+  .acoes .linha-principal .grande { flex: 1 1 auto; }
+  .acoes .mais-acoes { flex: none; width: 50px; min-height: 46px; padding: 0; font-size: 22px; line-height: 1; margin-left: auto; }
+  .lista-acoes { display: grid; gap: 8px; }
+  .lista-acoes .btn { justify-content: flex-start; min-height: 52px; font-size: 15.5px; }
+  @media (max-width: 720px) { #dlgAcoes { width: 100%; max-width: none; margin: auto 0 0; border-radius: 22px 22px 0 0; } #dlgAcoes .dlg-corpo { padding-bottom: calc(18px + env(safe-area-inset-bottom)); } }
+  .dica-app { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--cartao); border: 1px solid var(--linha); font-size: 14px; }
+  .dica-app span { flex: 1; min-width: 0; }
+  .dica-app .btn { min-height: 38px; padding: 0 12px; font-size: 14px; }
+  .dica-app .icone-btn { width: 34px; height: 34px; }
+  .passos-app { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+  .passos-app li { padding-left: 2px; }
   .vazio { text-align: center; padding: 40px 16px; color: var(--suave); }
   .vazio b { display: block; color: var(--texto); font: 700 18px var(--serifa); margin-bottom: 4px; }
   .fab { position: fixed; z-index: 30; right: max(20px, env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom));
@@ -355,6 +395,7 @@
       <button class="btn" type="button" id="mConfig">⚙️ Configurações do estúdio</button>
       <button class="btn" type="button" id="mAssinatura" hidden>💳 Minha assinatura</button>
       <button class="btn" type="button" id="mSugestao">💬 Dar sugestão</button>
+      <button class="btn" type="button" id="mInstalar">📲 Instalar o app no celular</button>
       <button class="btn" type="button" id="mPlataforma" hidden>🏢 Estúdios (painel do dono)</button>
       <button class="btn" type="button" id="mPedidos" hidden>📦 Voltar para os meus pedidos</button>
       <button class="btn btn-perigo" type="button" id="btnSair">Sair desta conta</button>
@@ -399,8 +440,29 @@
   <div class="dlg-corpo">
     <div class="periodos" id="anPeriodos" role="group" aria-label="Período"></div>
     <div class="kpis" id="anKpis" aria-live="polite"></div>
+    <div class="grafico-analise" id="anGrafico"></div>
     <p class="total-analise" id="anTotal"></p>
+    <section class="devendo" id="anDevendo" aria-label="Quem está devendo"></section>
     <p class="nota-analise"><b>Faturado</b>: valor dos pedidos cadastrados no período (com frete). <b>Recebido</b>: sinais e pagamentos que você marcou como recebidos no período. <b>A receber</b>: o que ainda falta receber dos pedidos em aberto, hoje.</p>
+  </div>
+</dialog>
+
+<!-- "⋯" do cartão: as outras ações do pedido -->
+<dialog id="dlgAcoes" aria-labelledby="tAcoes">
+  <div class="dlg-topo"><h2 id="tAcoes">Pedido</h2><button class="icone-btn" type="button" data-fechar aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-corpo"><div class="lista-acoes" id="acoesLista"></div></div>
+</dialog>
+
+<!-- Como instalar o app (quando o navegador não oferece o botão) -->
+<dialog id="dlgInstalar" aria-labelledby="tInstalar">
+  <div class="dlg-topo"><h2 id="tInstalar">Usar a Nexo como app</h2><button class="icone-btn" type="button" data-fechar aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-corpo">
+    <p style="margin:0">Fica um ícone na tela do celular e o painel abre em tela cheia, sem a barra do navegador.</p>
+    <div id="instIphone"><b>No iPhone (Safari)</b>
+      <ol class="passos-app"><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>.</li></ol></div>
+    <div id="instAndroid"><b>No Android (Chrome)</b>
+      <ol class="passos-app"><li>Toque no menu <b>⋮</b>, no canto de cima.</li><li>Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</li></ol></div>
+    <p style="margin:0;color:var(--suave);font-size:13.5px">Na primeira vez que abrir o app, entre com o seu e-mail e senha.</p>
   </div>
 </dialog>
 
@@ -713,8 +775,12 @@
     if (g.quitado) lista.push({ quando: p.quitado_em || p.atualizado_em, valor: g.geral - (g.sinalPago ? g.sinal : 0) });
     return lista;
   }
-  function numerosAnalise(dias) {
-    const desde = Date.now() - dias * 864e5, dentro = t => Boolean(t) && CT.data(t).getTime() >= desde;
+  // Dias atrás (0 = hoje), pelo calendário do aparelho. O período de 7 dias é hoje e os 6 dias anteriores.
+  const hojeCedo = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const diasAtras = t => { const d = CT.data(t); d.setHours(0, 0, 0, 0); return Math.max(0, Math.round((hojeCedo() - d.getTime()) / 864e5)); };
+  // Números de um período: os últimos `dias` dias, ou o período anterior a ele (antes = true), para comparar.
+  function numerosAnalise(dias, antes = false) {
+    const de = antes ? dias : 0, dentro = t => { if (!t) return false; const x = diasAtras(t); return x >= de && x < de + dias; };
     const n = { recebido: 0, recebidoTotal: 0, aReceber: 0, nAReceber: 0, faturado: 0, nPedidos: 0, pagos: 0, nPagos: 0 };
     for (const p of pedidos) {
       if (p.etapa === 'cancelado') continue;
@@ -727,17 +793,87 @@
     }
     return n;
   }
+  // Comparação com o período anterior: "▲ 18% que nos 30 dias antes".
+  function comparacao(atual, anterior, dias) {
+    const R = CT.dinheiro, a = Math.round(atual * 100), b = Math.round(anterior * 100);
+    if (!a && !b) return null;
+    if (!b) return el('small', { class: 'comp', text: `nos ${dias} dias antes: ${R(0)}` });
+    const pct = Math.round((a - b) / b * 100);
+    if (pct === 0) return el('small', { class: 'comp', text: `= igual aos ${dias} dias antes` });
+    return el('small', { class: 'comp ' + (pct > 0 ? 'sobe' : 'desce'), text: `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% que nos ${dias} dias antes` });
+  }
+  // Quanto entrou em cada dia (7 e 30 dias) ou semana (90 dias), do mais antigo para hoje.
+  function serieRecebido(dias) {
+    const porSemana = dias > 30, nb = porSemana ? Math.ceil(dias / 7) : dias;
+    const dia = k => { const d = new Date(hojeCedo()); d.setDate(d.getDate() - k); return d; };
+    const curta = d => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const barras = Array.from({ length: nb }, (_, i) => {
+      const novo = porSemana ? (nb - 1 - i) * 7 : nb - 1 - i, velho = porSemana ? Math.min(dias - 1, novo + 6) : novo;
+      return { valor: 0, rotulo: novo === velho ? curta(dia(novo)) : `${curta(dia(velho))} a ${curta(dia(novo))}`, inicio: curta(dia(velho)) };
+    });
+    for (const p of pedidos) for (const x of pagamentosDe(p)) {
+      const k = diasAtras(x.quando); if (k >= dias) continue;
+      barras[porSemana ? nb - 1 - Math.floor(k / 7) : nb - 1 - k].valor += x.valor;
+    }
+    return { porSemana, barras };
+  }
+  function desenharGrafico() {
+    const { porSemana, barras } = serieRecebido(periodoAnalise), R = CT.dinheiro;
+    const max = Math.max(0, ...barras.map(b => b.valor)), maior = barras.reduce((m, b) => b.valor > m.valor ? b : m, barras[0]);
+    const legenda = el('span', { id: 'anSel', text: max ? `Maior ${porSemana ? 'semana' : 'dia'}: ${maior.rotulo} · ${R(maior.valor)}` : 'Nada recebido no período' });
+    const caixa = el('div', { class: 'barras-g', role: 'list', 'aria-label': `Quanto entrou por ${porSemana ? 'semana' : 'dia'}` });
+    const escolher = (bt, b) => { caixa.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); bt.classList.add('sel'); caixa.classList.add('com-sel'); legenda.textContent = `${b.rotulo}: ${R(b.valor)}`; };
+    caixa.append(...barras.map(b => {
+      const bt = el('button', { type: 'button', role: 'listitem', class: b.valor ? '' : 'zero', 'aria-label': `${b.rotulo}: ${R(b.valor)}`, title: `${b.rotulo}: ${R(b.valor)}`,
+        style: `--h:${max ? Math.max(3, b.valor / max * 100) : 0}%` }, el('i'));
+      bt.addEventListener('click', () => escolher(bt, b)); bt.addEventListener('mouseenter', () => escolher(bt, b));
+      return bt;
+    }));
+    $('#anGrafico').replaceChildren(el('div', { class: 'graf-topo' }, el('b', { text: `Quanto entrou por ${porSemana ? 'semana' : 'dia'}` }), legenda), caixa,
+      el('div', { class: 'eixo-g' }, el('span', { text: barras[0].inicio }), el('span', { text: 'hoje' })));
+  }
+  // Quem está devendo: pedidos prontos ou entregues sem o pagamento, e os que esperam o sinal para começar.
+  function devedores() {
+    const ordem = { entregue: 0, pronto: 1 };
+    return pedidos.map(p => {
+      const g = pgDe(p); if (!g || g.quitado || p.etapa === 'cancelado') return null;
+      if (p.etapa === 'pronto' || p.etapa === 'entregue') return { p, valor: g.aReceber, motivo: p.etapa === 'entregue' ? `${envioDe(p).final.toLowerCase()}, falta pagar` : 'pronto, falta pagar' };
+      if (esperaSinal(p)) return { p, valor: g.sinal, motivo: 'falta o sinal para começar' };
+      return null;
+    }).filter(Boolean).sort((a, b) => ((ordem[a.p.etapa] ?? 2) - (ordem[b.p.etapa] ?? 2)) || (CT.data(a.p.atualizado_em) - CT.data(b.p.atualizado_em)));
+  }
+  function mensagemCobranca(d) {
+    const p = d.p, e = estudio(), primeiro = (p.cliente || '').trim().split(/\s+/)[0], valor = CT.dinheiro(d.valor);
+    const linhas = [`Olá${primeiro ? ', ' + primeiro : ''}! Aqui é da ${e.nome}.`, '',
+      p.etapa === 'pronto' ? `Seu pedido nº ${p.numero} (${p.titulo}) está pronto! Falta só o pagamento de ${valor}.`
+        : p.etapa === 'entregue' ? `Passando para lembrar do pagamento do seu pedido nº ${p.numero} (${p.titulo}): ${valor}.`
+          : `Para começarmos a produção do seu pedido nº ${p.numero} (${p.titulo}), falta o sinal de ${valor}.`];
+    if (e.pix_chave) linhas.push('', `Chave Pix: ${e.pix_chave}${e.pix_nome ? ` (${e.pix_nome})` : ''}`);
+    linhas.push('', `Você acompanha o pedido por aqui:\n${linkCliente(p)}`);
+    return linhas.join('\n');
+  }
+  function desenharDevendo() {
+    const lista = devedores(), R = CT.dinheiro, total = lista.reduce((t, d) => t + d.valor, 0);
+    $('#anDevendo').replaceChildren(
+      el('h3', {}, `Quem está devendo (${lista.length})`, lista.length ? el('span', { text: R(total) }) : null),
+      ...(lista.length ? lista.map(d => el('div', { class: 'dev-item' },
+        el('div', {}, el('b', { text: `nº ${d.p.numero} · ${(d.p.cliente || '').trim() || d.p.titulo}` }), el('small', { text: `${R(d.valor)} · ${d.motivo}` })),
+        el('a', { class: 'btn btn-verde', target: '_blank', rel: 'noopener', href: CT.linkWhats(d.p.telefone || '', mensagemCobranca(d)),
+          'aria-label': `Cobrar ${(d.p.cliente || '').trim() || 'o cliente'} no WhatsApp`, text: 'Cobrar' })))
+        : [el('p', { class: 'dev-vazio', text: 'Ninguém devendo agora. 🎉' })]));
+  }
   function desenharAnalise() {
-    const n = numerosAnalise(periodoAnalise), R = CT.dinheiro, nos = `nos últimos ${periodoAnalise} dias`;
-    $('#anPeriodos').replaceChildren(...[7, 30, 90].map(d => el('button', { type: 'button', 'aria-pressed': String(d === periodoAnalise), text: `${d} dias`,
-      onclick: () => { periodoAnalise = d; desenharAnalise(); } })));
-    const kpi = (id, rotulo, valor, sub) => el('div', { class: 'kpi ' + id, 'data-kpi': id }, el('span', { text: rotulo }), el('b', { text: valor }), el('small', { text: sub }));
+    const d = periodoAnalise, n = numerosAnalise(d), v = numerosAnalise(d, true), R = CT.dinheiro, nos = `nos últimos ${d} dias`;
+    $('#anPeriodos').replaceChildren(...[7, 30, 90].map(x => el('button', { type: 'button', 'aria-pressed': String(x === d), text: `${x} dias`,
+      onclick: () => { periodoAnalise = x; desenharAnalise(); } })));
+    const kpi = (id, rotulo, valor, sub, comp) => el('div', { class: 'kpi ' + id, 'data-kpi': id }, el('span', { text: rotulo }), el('b', { text: valor }), el('small', { text: sub }), comp || null);
     $('#anKpis').replaceChildren(
-      kpi('recebido', 'Recebido', R(n.recebido), nos),
+      kpi('recebido', 'Recebido', R(n.recebido), nos, comparacao(n.recebido, v.recebido, d)),
       kpi('a-receber', 'A receber', R(n.aReceber), n.nAReceber ? `${qtdPedidos(n.nAReceber)} em aberto, hoje` : 'nada em aberto'),
-      kpi('faturado', 'Faturado', R(n.faturado), `${qtdPedidos(n.nPedidos)} ${nos}`),
-      kpi('pagos', 'Pedidos pagos', R(n.pagos), `${qtdPedidos(n.nPagos)} ${nos}`));
+      kpi('faturado', 'Faturado', R(n.faturado), `${qtdPedidos(n.nPedidos)} ${nos}`, comparacao(n.faturado, v.faturado, d)),
+      kpi('pagos', 'Pedidos pagos', R(n.pagos), `${qtdPedidos(n.nPagos)} ${nos}`, comparacao(n.pagos, v.pagos, d)));
     $('#anTotal').textContent = `Desde o começo, você já recebeu ${R(n.recebidoTotal)}.`;
+    desenharGrafico(); desenharDevendo();
   }
   function abrirAnalise() { desenharAnalise(); abrir($('#dlgAnalise')); }
 
@@ -760,7 +896,7 @@
       el('input', { type: 'search', placeholder: 'Buscar por nº do pedido, cliente ou título', value: vista.busca, oninput: e => { vista.busca = e.target.value; desenharLista(); } }));
     app.replaceChildren(
       cabecalho(CT.logoEstudio(estudio(), 48), estudio().nome, 'Painel de pedidos'),
-      faixaPlano() || '', resumo, busca, el('div', { class: 'lista', id: 'lista' }),
+      faixaPlano() || '', dicaApp() || '', resumo, busca, el('div', { class: 'lista', id: 'lista' }),
       el('p', { class: 'mais-sugestao' }, el('button', { class: 'link-txt', type: 'button', text: '💬 Sentiu falta de algo? Dar sugestão', onclick: abrirSugestao })));
     desenharLista();
   }
@@ -808,6 +944,7 @@
     const pg = pgDe(p), R = CT.dinheiro;
     const semSinal = esperaSinal(p), devePagar = Boolean(pg && !pg.quitado && (p.etapa === 'pronto' || p.etapa === 'entregue'));
     const selo = semSinal ? ['pausado', 'Aguardando sinal'] : devePagar ? ['pausado', 'Aguardando pagamento'] : [p.etapa, CT.nomeEtapa(p.etapa, p.envio)];
+    const principal = acaoPrincipal(p);
     const linhaPg = !pg ? null : el('div', { class: 'pg' }, el('b', { text: R(pg.geral) }), pg.frete > 0 ? ' com frete' : '',
       pg.quitado ? [' · ', el('span', { class: 'ok', text: 'pago ✓' })]
         : [pg.temSinal ? [' · ', pg.sinalPago ? el('span', { class: 'ok', text: `sinal de ${R(pg.sinal)} recebido ✓` }) : `aguardando sinal de ${R(pg.sinal)}`] : null,
@@ -826,13 +963,32 @@
         emAndamento && !temCores(p) ? el('button', { class: 'btn', type: 'button', text: '+1', 'aria-label': 'Mais um pronto', onclick: () => somar(p, 1) }) : null,
         emAndamento && pc ? el('button', { class: 'btn', type: 'button', text: `+1 chapa (${pc})`, 'aria-label': `Mais uma chapa: ${pc} prontos`, onclick: () => temCores(p) ? escolherCorChapa(p, pc) : somar(p, pc) }) : null,
         emAndamento && !pc && !temCores(p) ? el('button', { class: 'btn', type: 'button', text: '+10', 'aria-label': 'Mais dez prontos', onclick: () => somar(p, 10) }) : null,
-        emAndamento ? el('button', { class: 'btn', type: 'button', text: 'Atualizar', onclick: () => abrirProgresso(p) }) : null,
-        el('button', { class: 'btn', type: 'button', text: 'Link do cliente', onclick: () => abrirLink(p) }),
-        el('button', { class: 'btn', type: 'button', text: 'Editar', onclick: () => abrirPedido(p) }),
-        pg && pg.temSinal && !pg.sinalPago && !pg.quitado && emAndamento ? el('button', { class: 'btn btn-verde grande', type: 'button', text: `✓ Sinal recebido (${R(pg.sinal)})`, onclick: () => receberSinal(p) }) : null,
-        emAndamento ? el('button', { class: 'btn ' + (semSinal ? '' : 'btn-cor ') + 'grande', type: 'button', text: '✓ Pronto', onclick: () => marcarPronto(p) }) : null,
-        devePagar ? el('button', { class: 'btn btn-verde grande', type: 'button', text: `✓ Pagamento recebido (${R(pg.aReceber)})`, onclick: () => receberPagamento(p) }) : null,
-        p.etapa === 'pronto' ? el('button', { class: 'btn ' + (devePagar ? '' : 'btn-cor ') + 'grande', type: 'button', text: `✓ Marcar como ${envio.final.toLowerCase()}`, onclick: () => marcarEntregue(p) }) : null));
+        el('div', { class: 'linha-principal' },
+          principal ? el('button', { class: `btn ${principal[1]} grande`, type: 'button', text: principal[0], onclick: principal[2] }) : null,
+          el('button', { class: 'btn mais-acoes', type: 'button', text: '⋯', title: 'Mais opções', 'aria-label': `Mais opções do pedido nº ${p.numero}`, onclick: () => abrirAcoes(p) }))));
+  }
+  // Ação principal do cartão, conforme a fase do pedido: [texto, classe, ação].
+  function acaoPrincipal(p) {
+    const pg = pgDe(p), R = CT.dinheiro, emAndamento = !fimEtapa(p.etapa);
+    if (pg && pg.temSinal && !pg.sinalPago && !pg.quitado && emAndamento) return [`✓ Sinal recebido (${R(pg.sinal)})`, 'btn-verde', () => receberSinal(p)];
+    if (emAndamento) return ['✓ Pronto', 'btn-cor', () => marcarPronto(p)];
+    if (pg && !pg.quitado && (p.etapa === 'pronto' || p.etapa === 'entregue')) return [`✓ Pagamento recebido (${R(pg.aReceber)})`, 'btn-verde', () => receberPagamento(p)];
+    if (p.etapa === 'pronto') return [`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, 'btn-cor', () => marcarEntregue(p)];
+    return null;
+  }
+  // "⋯": as outras ações, numa lista com botões grandes (no celular, sobe do pé da tela).
+  function abrirAcoes(p) {
+    const principal = acaoPrincipal(p), emAndamento = !fimEtapa(p.etapa), d = $('#dlgAcoes');
+    const item = (texto, fn) => el('button', { class: 'btn', type: 'button', text: texto, onclick: () => { fechar(d); fn(); } });
+    $('#tAcoes').textContent = `Pedido nº ${p.numero} · ${p.titulo}`;
+    $('#acoesLista').replaceChildren(...[
+      emAndamento ? item('📈 Atualizar progresso', () => abrirProgresso(p)) : null,
+      item('🔗 Link do cliente', () => abrirLink(p)),
+      item('✏️ Editar pedido', () => abrirPedido(p)),
+      emAndamento && principal && principal[0] !== '✓ Pronto' ? item('✓ Marcar como pronto', () => marcarPronto(p)) : null,
+      p.etapa === 'pronto' && principal && !/Marcar como/.test(principal[0]) ? item(`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, () => marcarEntregue(p)) : null
+    ].filter(Boolean));
+    abrir(d);
   }
 
   // Lista de cores no cartão: cada cor tem o seu +1 e o "✓ Todos" (concluí todas as peças desta cor).
@@ -1302,6 +1458,32 @@
   $('#mAssinatura').addEventListener('click', () => { fechar($('#dlgMenu')); abrirAssinatura(); });
 
   /* ---------- menu ---------- */
+  /* ---------- App no celular ---------- */
+  let pedidoInstalar = null;
+  const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ehIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
+  addEventListener('appinstalled', () => { ls.set('nexo.dicaApp', '1'); const d = $('.dica-app'); if (d) d.remove(); });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw-painel.js', { scope: './admin.html' }).catch(() => {});
+  async function instalarApp() {
+    if (pedidoInstalar) {
+      const pedido = pedidoInstalar; pedidoInstalar = null;
+      try { pedido.prompt(); const r = await pedido.userChoice; if (r && r.outcome === 'accepted') aviso('Pronto! A Nexo está na tela do seu celular.'); return; } catch (_) {}
+    }
+    // No iPhone mostra só o passo a passo do iPhone; no Android, só o do Android; no computador, os dois.
+    const ios = ehIphone(), android = /Android/.test(navigator.userAgent);
+    $('#instIphone').hidden = android; $('#instAndroid').hidden = ios;
+    abrir($('#dlgInstalar'));
+  }
+  $('#mInstalar').addEventListener('click', () => { fechar($('#dlgMenu')); instalarApp(); });
+  // Dica no celular, até a pessoa instalar ou fechar.
+  function dicaApp() {
+    if (instalado() || ls.get('nexo.dicaApp') || !matchMedia('(pointer: coarse)').matches) return null;
+    const d = el('div', { class: 'dica-app', role: 'note' }, el('span', { text: '📲 Use a Nexo como app no seu celular.' }),
+      el('button', { class: 'btn btn-cor', type: 'button', text: 'Instalar', onclick: instalarApp }),
+      el('button', { class: 'icone-btn', type: 'button', 'aria-label': 'Fechar a dica', onclick: () => { ls.set('nexo.dicaApp', '1'); d.remove(); } }, svg('i-x')));
+    return d;
+  }
   function abrirMenu() {
     $('#mConta').textContent = CT.sessao ? `Conectado como ${CT.sessao.email}` : '';
     const temEstudio = Boolean(conta && conta.estudio && conta.estudio.ativo);
@@ -1310,6 +1492,7 @@
     $('#mAssinatura').hidden = !(temEstudio && plano() && !plano().isento);
     $('#mPlataforma').hidden = !(conta && conta.dono_plataforma) || tela === 'plataforma';
     $('#mPedidos').hidden = !temEstudio || tela === 'pedidos';
+    $('#mInstalar').hidden = instalado();
     abrir($('#dlgMenu'));
   }
   $('#mConfig').addEventListener('click', () => { fechar($('#dlgMenu')); abrirConfig(); });
