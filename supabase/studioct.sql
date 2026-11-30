@@ -1144,7 +1144,7 @@ begin
     'quantidade', p.quantidade, 'feitos', p.feitos, 'etapa', p.etapa, 'envio', p.envio,
     'termino', p.inicio + make_interval(secs => p.prazo_horas * 3600),
     'mensagem', p.mensagem, 'atualizado_em', p.atualizado_em, 'agora', now(),
-    'whatsapp', coalesce(nullif(p.whatsapp_atendimento, ''), nullif(e.whatsapp, ''), ''),
+    'whatsapp', coalesce(nullif(e.whatsapp, ''), nullif(p.whatsapp_atendimento, ''), ''),   -- v13: vale o das Configurações
     'pagamento', case when p.valor is not null then json_build_object('valor', p.valor, 'frete', coalesce(p.frete, 0),
       'sinal_pct', coalesce(p.sinal_pct, 0), 'sinal_pago', p.sinal_pago, 'quitado', p.quitado,
       'pix_chave', e.pix_chave, 'pix_nome', e.pix_nome) end,

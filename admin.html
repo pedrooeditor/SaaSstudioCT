@@ -311,7 +311,6 @@
       </details>
       <div class="campo"><label for="pCliente">Nome do cliente</label><input id="pCliente" maxlength="120" autocomplete="off"></div>
       <div class="campo"><label for="pTel">WhatsApp do cliente</label><input id="pTel" type="tel" inputmode="tel" placeholder="(11) 99999-0000"><small id="pTelDica">Para mandar o link para ele.</small></div>
-      <div class="campo"><label for="pAtend">Seu WhatsApp (atendimento)</label><input id="pAtend" type="tel" inputmode="tel" placeholder="(11) 98888-7777"><small>O cliente fala com este número pelo botão da página.</small></div>
       <div class="campo"><label for="pEnvio">Envio *</label>
         <select id="pEnvio"><option value="entrega"></option><option value="correios"></option><option value="retirada"></option></select>
       </div>
@@ -446,7 +445,7 @@
         <div style="display:grid;gap:8px"><label class="btn" for="cLogo" style="cursor:pointer">Escolher imagem</label><input id="cLogo" type="file" accept="image/*" class="sr"><button class="btn" type="button" id="cLogoTirar">Tirar logo</button></div>
       </div><small>PNG com fundo transparente fica melhor. Sem logo, aparece a inicial do nome.</small></div>
     <div class="campo"><span class="rotulo">Cor da marca</span><div class="cores" id="cCores"></div></div>
-    <div class="campo"><label for="cWhats">WhatsApp de atendimento</label><input id="cWhats" type="tel" inputmode="tel" placeholder="(11) 98888-7777"><small>Número que o cliente chama pelo botão da página. Dá para trocar em cada pedido.</small></div>
+    <div class="campo"><label for="cWhats">WhatsApp de atendimento</label><input id="cWhats" type="tel" inputmode="tel" placeholder="(11) 98888-7777"><small>Número que o cliente chama pelo botão da página do pedido. Vale para todos os pedidos: trocou aqui, muda em todos.</small></div>
     <div class="campo"><label for="cEntrega">Prazo da sua entrega própria</label><input id="cEntrega" maxlength="80" placeholder="de 2 a 5 dias corridos"><small>O cliente lê: "Entrega: <b>de 2 a 5 dias corridos</b> após o término da produção".</small></div>
     <div class="campo"><label for="cCorreios">Prazo de postagem nos Correios</label><input id="cCorreios" maxlength="80" placeholder="2 a 3 dias úteis"><small>O cliente lê: "postagem em <b>2 a 3 dias úteis</b> após o término da produção".</small></div>
     <h3 class="secao-cfg">Pagamento por Pix</h3>
@@ -539,7 +538,6 @@
   const { el, nf } = CT;
   const $ = s => document.querySelector(s);
   const app = $('#app');
-  const ATEND_KEY = 'studioct.whatsapp.atendimento';
   const MARCA_KEY = 'studioct.ultimoEstudio';
   let pedidos = [];
   let conta = null; // { email, dono_plataforma, estudio }
@@ -1275,7 +1273,6 @@
     $('#pQtd').value = p ? p.quantidade : '';
     $('#pCliente').value = p ? p.cliente : '';
     $('#pTel').value = p ? CT.formatarFone(p.telefone) : '';
-    $('#pAtend').value = p ? (p.whatsapp_atendimento || '') : (estudio().whatsapp || ls.get(ATEND_KEY));
     const tipos = CT.envios(estudio());
     [...$('#pEnvio').options].forEach(o => { o.textContent = tipos[o.value].curto; });
     $('#pEnvio').value = p ? (p.envio || 'entrega') : 'entrega';
@@ -1306,7 +1303,7 @@
     $('#btnExcluir').hidden = !p;
     if (subDe) {   // mesmo cliente, telefone, atendimento e envio do pedido principal
       $('#pCliente').value = subDe.cliente || ''; $('#pTel').value = CT.formatarFone(subDe.telefone);
-      $('#pAtend').value = subDe.whatsapp_atendimento || $('#pAtend').value; $('#pEnvio').value = subDe.envio || 'entrega';
+      $('#pEnvio').value = subDe.envio || 'entrega';
     }
     $('#pErro').textContent = '';
     document.querySelectorAll('#dlgPedido .invalido').forEach(n => n.classList.remove('invalido'));
@@ -1346,14 +1343,13 @@
     if (cores) { $('#pQtd').value = cores.reduce((t, c) => t + c.qtd, 0); $('#pFeitos').value = cores.reduce((t, c) => t + c.feitos, 0); }
     const qtd = inteiro($('#pQtd').value), feitos = inteiro($('#pFeitos').value) || 0;
     const prazo = numero($('#pPrazo').value);
-    const tel = CT.celular($('#pTel').value), atend = CT.celular($('#pAtend').value);
+    const tel = CT.celular($('#pTel').value);
     const pc = inteiro($('#pPorChapa').value), nch = inteiro($('#pNChapas').value), hch = numero($('#pHChapa').value);
     if (!titulo) return erro('#pTitulo', 'Dê um título ao pedido.');
     if (!(qtd >= 1)) return erro('#pQtd', 'A quantidade precisa ser um número inteiro maior que zero.');
     if (!prazo || !(prazo > 0)) return erro('#pPrazo', 'Informe quanto tempo o pedido leva para ficar pronto (ou calcule pelas chapas).');
     if (!Number.isInteger(feitos) || feitos < 0 || feitos > qtd) return erro('#pFeitos', `"Já prontos" precisa ficar entre 0 e ${qtd}.`);
     if (tel && tel.length < 10) return erro('#pTel', 'WhatsApp do cliente incompleto: coloque DDD e número.');
-    if (atend && atend.length < 10) return erro('#pAtend', 'Seu WhatsApp está incompleto: coloque DDD e número.');
     const pgF = lerPagamento();
     if (Number.isNaN(pgF.valor)) return erro('#pValor', 'Valor do pedido inválido. Use o formato 150,00.');
     if (Number.isNaN(pgF.frete)) return erro('#pFrete', 'Frete inválido. Use o formato 20,00.');
@@ -1368,7 +1364,7 @@
     let etapa = editando ? $('#pSituacao').value : (temValor && pgF.sinal > 0 && !sinalPago ? 'fila' : 'producao');
     if (feitos >= qtd && ['fila', 'producao'].includes(etapa)) etapa = 'pronto';
     const campos = {
-      titulo, tipo: $('#pTipo').value.trim(), cliente: $('#pCliente').value.trim(), telefone: tel, whatsapp_atendimento: atend,
+      titulo, tipo: $('#pTipo').value.trim(), cliente: $('#pCliente').value.trim(), telefone: tel, whatsapp_atendimento: '',
       envio: $('#pEnvio').value, quantidade: qtd, feitos, etapa,
       inicio: new Date($('#pInicio').value || Date.now()).toISOString(), prazo_horas: Math.round(horas * 100) / 100,
       chapas: nch || null, por_chapa: pc || null, horas_chapa: hch || null,
@@ -1379,7 +1375,6 @@
     if (!editando && subDe) { campos.pai_id = subDe.id; subsAbertos.add(subDe.id); }   // abre a lista para mostrar o novo subpedido
     // Marcou o sinal como recebido num pedido que esperava na fila: a produção começa agora.
     if (editando && !editando.sinal_pago && sinalPago && campos.etapa === 'fila') { campos.etapa = 'producao'; campos.inicio = new Date().toISOString(); }
-    if (atend) ls.set(ATEND_KEY, atend);
     const btn = $('#btnSalvarPedido'); btn.disabled = true;
     try {
       let novo = await salvarPedido(editando && editando.id, campos);
