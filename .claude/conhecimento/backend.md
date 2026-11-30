@@ -74,7 +74,7 @@ manda um link e o cliente acompanha a produção, o prazo e o pagamento (Pix do 
 ## Motores (use em vez de refazer na mão)
 - `bash testes/preparar.sh` + `node testes/ponta-a-ponta.js`: testes completos (rode o preparar antes de cada rodada).
 - `python3 ferramentas/sql.py "select ..."`: consulta o banco de verdade.
-- `python3 ferramentas/backup.py`: guarda as tabelas do banco de verdade em `~/nexo-backups/<data-hora>/` (fora do Git: tem dados de clientes).
+- `python3 ferramentas/backup.py`: backup de todas as tabelas `ct_*` (descobertas sozinhas, inclui `ct_pedido_fotos`) em 2 lugares: JSON em `~/nexo-backups/<data-hora>/` (fora do Git; some com o container) e cópias `nexo_backup.<tabela>_<AAAAMMDD_HHMMSS>` dentro do Supabase (schema fechado para o site, só os 10 mais recentes por tabela). Imprime linhas original x cópia e as permissões. As cópias em nexo_backup contêm segredos (ex.: cakto_segredo): nunca abra o schema para o site.
 - `bash ferramentas/aplicar-banco.sh`: backup + aplica `supabase/studioct.sql` no banco de verdade + confere as permissões de anon. Só com OK do CEO.
 - `bash ferramentas/publicar.sh "mensagem"`: commit + push + espera o GitHub Pages publicar + confere o site no ar. Só com OK do CEO.
 - `node ferramentas/conferir-site.js`: confere o site de verdade (página inicial, área de membros, links de cliente).
