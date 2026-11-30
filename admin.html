@@ -193,7 +193,13 @@
   #dlgFoto .carregando-foto { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgb(0 0 0 / .55); font-size: 14px; }
   /* Cores do pedido */
   .cores-form { display: grid; gap: 8px; padding-bottom: 12px; }
-  .cor-cab, .cor-linha { display: grid; grid-template-columns: 18px minmax(0, 1fr) 68px 68px 40px; gap: 6px; align-items: center; }
+  .cor-cab, .cor-linha { display: grid; grid-template-columns: 18px minmax(0, 1.2fr) minmax(0, 1fr) 68px 68px 40px; gap: 6px; align-items: center; }
+  /* Celular: cor e tamanho em cima; quantidade e prontos embaixo. */
+  @media (max-width: 560px) {
+    .cor-cab { display: none; }
+    .cor-linha { grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr) 40px; padding-bottom: 8px; border-bottom: 1px dashed var(--linha); }
+    .cor-linha .c-qtd { grid-column: 2; grid-row: 2; } .cor-linha .c-feitos { grid-column: 3; grid-row: 2; }
+  }
   .cor-cab { font-size: 12px; font-weight: 700; color: var(--suave); }
   .cor-linha input { width: 100%; min-height: 42px; padding: 0 10px; border: 1px solid var(--linha); border-radius: 10px; background: #fff; font-size: 16px; }
   .cor-linha .icone-btn { width: 40px; height: 40px; }
@@ -281,14 +287,15 @@
         </div><small>Aparece no cartão do pedido. Toque nela para ver em tela cheia.</small></div>
       <div class="campo inteiro"><label for="pTitulo">Título do pedido *</label><input id="pTitulo" maxlength="120" placeholder="Ex.: Decorações de Natal"></div>
       <div class="campo"><label for="pTipo">Tipo do pedido</label><input id="pTipo" list="tipos" maxlength="60" placeholder="Ex.: Decoração"></div>
-      <div class="campo"><label for="pQtd">Quantidade total *</label><input id="pQtd" type="number" inputmode="numeric" min="1" step="1" placeholder="Ex.: 30"><small id="pQtdDica" hidden>Soma das cores.</small></div>
+      <div class="campo"><label for="pQtd">Quantidade total *</label><input id="pQtd" type="number" inputmode="numeric" min="1" step="1" placeholder="Ex.: 30"><small id="pQtdDica" hidden>Soma das linhas (cor e tamanho).</small></div>
       <details class="chapas inteiro" id="pCoresBox">
-        <summary>+ Separar por cor (só você vê)</summary>
+        <summary>+ Separar por cor ou tamanho (só você vê)</summary>
         <div class="cores-form">
-          <div class="cor-cab"><span></span><span>Cor ou variação</span><span>Qtd</span><span>Prontos</span><span></span></div>
+          <div class="cor-cab"><span></span><span>Cor</span><span>Tamanho</span><span>Qtd</span><span>Prontos</span><span></span></div>
           <div id="pCores" style="display:grid;gap:8px"></div>
-          <button class="btn" type="button" id="pCorMais">+ Adicionar cor</button>
-          <small style="color:var(--suave);font-size:12.5px">Para você se organizar na produção. O cliente vê só o total, sem as cores.</small>
+          <button class="btn" type="button" id="pCorMais">+ Adicionar linha</button>
+          <small style="color:var(--suave);font-size:12.5px">Preencha a cor, o tamanho ou os dois (ex.: 3 árvores verdes: Verde · P, Verde · M, Verde · G). Para você se organizar na produção; o cliente vê só o total.</small>
+          <datalist id="sugTamanhos"><option value="P"><option value="M"><option value="G"><option value="GG"><option value="Pequeno"><option value="Médio"><option value="Grande"></datalist>
         </div>
       </details>
       <div class="campo"><label for="pCliente">Nome do cliente</label><input id="pCliente" maxlength="120" autocomplete="off"></div>
@@ -562,13 +569,16 @@
   };
   // ---------- Cores ----------
   const temCores = p => Array.isArray(p.cores) && p.cores.length > 0;
-  const copiaCores = p => (p.cores || []).map(c => ({ nome: c.nome, qtd: c.qtd, feitos: c.feitos }));
+  const copiaCores = p => (p.cores || []).map(c => Object.assign({ nome: c.nome || '', qtd: c.qtd, feitos: c.feitos }, c.tamanho ? { tamanho: c.tamanho } : {}));
+  // Como cada linha aparece: "Verde · Grande", só "Verde" ou só "Grande".
+  const rotuloCor = c => [c.nome, c.tamanho].filter(x => x && String(x).trim()).join(' · ');
   const NOMES_COR = [['rosa', '#F29BBF'], ['pink', '#F29BBF'], ['vermelh', '#D64545'], ['vinho', '#8E2440'], ['bordo', '#8E2440'], ['azul claro', '#8CC4F2'], ['azul bebe', '#8CC4F2'], ['celeste', '#8CC4F2'],
     ['azul marinho', '#1F3A6B'], ['marinho', '#1F3A6B'], ['azul', '#3B7DD8'], ['verde claro', '#9AD98B'], ['verde', '#3BA55C'], ['amarel', '#F2C94C'], ['laranja', '#F2994A'], ['roxo', '#8E5BD8'], ['lilas', '#C39BD3'],
     ['violeta', '#8E5BD8'], ['preto', '#222222'], ['branco', '#FFFFFF'], ['cinza', '#9AA0A6'], ['grafite', '#4A4F57'], ['marrom', '#8B5A2B'], ['bege', '#E8D5B0'], ['creme', '#F3E6C8'], ['dourad', '#D4AF37'],
     ['ouro', '#D4AF37'], ['prata', '#C0C0C0'], ['prateado', '#C0C0C0'], ['bronze', '#B07A44'], ['cobre', '#B87333'], ['turquesa', '#2FB8AC'], ['ciano', '#2FB8AC'], ['magenta', '#D23C9A']];
   function corDoNome(nome) {
     const n = String(nome || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    if (!n.trim()) return 'var(--linha)';   // linha só com tamanho: bolinha neutra
     if (/transparent|translucid|cristal|natural/.test(n)) return 'repeating-linear-gradient(45deg,#fff 0 3px,#dde3ea 3px 6px)';
     const achou = NOMES_COR.find(([k]) => n.includes(k));
     return achou ? achou[1] : 'conic-gradient(#F29BBF, #F2C94C, #3BA55C, #3B7DD8, #8E5BD8, #F29BBF)';
@@ -931,7 +941,7 @@
     if (q) {
       const exatos = soNumero ? pedidos.filter(p => String(p.numero) === num) : [];
       visiveis = exatos.length ? exatos : pedidos.filter(p => (soNumero && String(p.numero).includes(num))
-        || [p.titulo, p.cliente, p.tipo, ...(p.cores || []).map(c => c.nome)].join(' ').toLowerCase().includes(q) || (fone.length >= 8 && String(p.telefone || '').includes(fone)));
+        || [p.titulo, p.cliente, p.tipo, ...(p.cores || []).map(c => rotuloCor(c))].join(' ').toLowerCase().includes(q) || (fone.length >= 8 && String(p.telefone || '').includes(fone)));
     }
     const lista = $('#lista');
     if (!lista) return;
@@ -1033,11 +1043,11 @@
     return el('div', { class: 'cores-pedido', role: 'list', 'aria-label': 'Cores do pedido' }, p.cores.map((c, i) => {
       const feita = c.feitos >= c.qtd;
       return el('div', { class: 'cor-item' + (feita ? ' feita' : ''), role: 'listitem' },
-        bolinha(c.nome), el('span', { class: 'nome', text: c.nome }),
+        bolinha(c.nome), el('span', { class: 'nome', text: rotuloCor(c) }),
         el('span', { class: 'qt' }, el('b', { text: nf.format(c.feitos) }), ` de ${nf.format(c.qtd)}`),
         feita ? el('span', { class: 'feito', text: '✓' }) : emAndamento ? el('div', { class: 'botoes' },
-          el('button', { class: 'btn', type: 'button', text: '+1', 'aria-label': `Mais um ${c.nome} pronto`, onclick: () => mudarCor(p, i, c.feitos + 1) }),
-          el('button', { class: 'btn', type: 'button', text: '✓ Todos', 'aria-label': `Concluí todos os ${c.nome}`, onclick: () => mudarCor(p, i, c.qtd) })) : el('span'),
+          el('button', { class: 'btn', type: 'button', text: '+1', 'aria-label': `Mais um ${rotuloCor(c)} pronto`, onclick: () => mudarCor(p, i, c.feitos + 1) }),
+          el('button', { class: 'btn', type: 'button', text: '✓ Todos', 'aria-label': `Concluí todos os ${rotuloCor(c)}`, onclick: () => mudarCor(p, i, c.qtd) })) : el('span'),
         el('div', { class: 'mini-barra', 'aria-hidden': 'true' }, el('span', { style: `width:${Math.floor(c.feitos / c.qtd * 100)}%` })));
     }));
   }
@@ -1057,14 +1067,14 @@
     const antes = copiaCores(p), cores = copiaCores(p), c = cores[i];
     c.feitos = Math.max(0, Math.min(c.qtd, feitos));
     if (c.feitos === antes[i].feitos) return;
-    salvarCores(p, cores, novo => `${c.nome}: ${nf.format(c.feitos)} de ${nf.format(c.qtd)}. Pedido: ${nf.format(novo.feitos)} de ${nf.format(novo.quantidade)}.`, antes);
+    salvarCores(p, cores, novo => `${rotuloCor(c)}: ${nf.format(c.feitos)} de ${nf.format(c.qtd)}. Pedido: ${nf.format(novo.feitos)} de ${nf.format(novo.quantidade)}.`, antes);
   }
   function escolherCorChapa(p, pc) {
     const faltando = p.cores.map((c, i) => [c, i]).filter(([c]) => c.feitos < c.qtd);
     if (!faltando.length) return aviso('Todas as cores já estão prontas.');
     $('#tCorChapa').textContent = `Qual cor saiu nesta chapa? (+${pc})`;
     $('#ccLista').replaceChildren(...faltando.map(([c, i]) => el('button', { class: 'btn', type: 'button', onclick: () => { fechar($('#dlgCorChapa')); mudarCor(p, i, c.feitos + pc); } },
-      bolinha(c.nome), c.nome, el('small', { text: `faltam ${nf.format(c.qtd - c.feitos)}` }))));
+      bolinha(c.nome), rotuloCor(c), el('small', { text: `faltam ${nf.format(c.qtd - c.feitos)}` }))));
     abrir($('#dlgCorChapa'));
   }
   async function somar(p, n) {
@@ -1151,12 +1161,13 @@
   $('#pTel').addEventListener('input', dicaFone);
   // ---------- Formulário: cores ----------
   function linhaCor(c = {}) {
-    const nome = el('input', { class: 'c-nome', list: 'sugCores', maxlength: '40', placeholder: 'Ex.: Rosa', value: c.nome || '', 'aria-label': 'Cor ou variação' });
-    const qtd = el('input', { class: 'c-qtd', type: 'number', inputmode: 'numeric', min: '1', step: '1', placeholder: '0', value: c.qtd || '', 'aria-label': 'Quantidade desta cor' });
-    const feitos = el('input', { class: 'c-feitos', type: 'number', inputmode: 'numeric', min: '0', step: '1', placeholder: '0', value: c.feitos || '', 'aria-label': 'Prontos desta cor' });
+    const nome = el('input', { class: 'c-nome', list: 'sugCores', maxlength: '40', placeholder: 'Ex.: Verde', value: c.nome || '', 'aria-label': 'Cor' });
+    const tam = el('input', { class: 'c-tam', list: 'sugTamanhos', maxlength: '30', placeholder: 'Ex.: Grande', value: c.tamanho || '', 'aria-label': 'Tamanho' });
+    const qtd = el('input', { class: 'c-qtd', type: 'number', inputmode: 'numeric', min: '1', step: '1', placeholder: 'Qtd', value: c.qtd || '', 'aria-label': 'Quantidade desta linha' });
+    const feitos = el('input', { class: 'c-feitos', type: 'number', inputmode: 'numeric', min: '0', step: '1', placeholder: 'Prontos', value: c.feitos || '', 'aria-label': 'Prontos desta linha' });
     const bol = bolinha(c.nome);
-    const linha = el('div', { class: 'cor-linha' }, bol, nome, qtd, feitos,
-      el('button', { class: 'icone-btn', type: 'button', 'aria-label': 'Tirar esta cor', title: 'Tirar esta cor', onclick: () => { linha.remove(); somarCoresForm(); } }, svg('i-x')));
+    const linha = el('div', { class: 'cor-linha' }, bol, nome, tam, qtd, feitos,
+      el('button', { class: 'icone-btn', type: 'button', 'aria-label': 'Tirar esta linha', title: 'Tirar esta linha', onclick: () => { linha.remove(); somarCoresForm(); } }, svg('i-x')));
     nome.addEventListener('input', () => { bol.style.background = corDoNome(nome.value); });
     [qtd, feitos].forEach(x => x.addEventListener('input', somarCoresForm));
     return linha;
@@ -1165,12 +1176,14 @@
   function lerCores() {
     const cores = [];
     for (const l of $('#pCores').children) {
-      const nome = l.querySelector('.c-nome').value.trim(), qtd = inteiro(l.querySelector('.c-qtd').value), feitos = inteiro(l.querySelector('.c-feitos').value) || 0;
-      if (!nome && !qtd) continue;
-      if (!nome) return { erro: 'Dê um nome para cada cor (ou tire a linha).', campo: l.querySelector('.c-nome') };
-      if (!(qtd >= 1)) return { erro: `Coloque a quantidade de "${nome}".`, campo: l.querySelector('.c-qtd') };
-      if (!Number.isInteger(feitos) || feitos < 0 || feitos > qtd) return { erro: `Os prontos de "${nome}" precisam ficar entre 0 e ${qtd}.`, campo: l.querySelector('.c-feitos') };
-      cores.push({ nome, qtd, feitos });
+      const nome = l.querySelector('.c-nome').value.trim(), tamanho = l.querySelector('.c-tam').value.trim();
+      const qtd = inteiro(l.querySelector('.c-qtd').value), feitos = inteiro(l.querySelector('.c-feitos').value) || 0;
+      const rot = rotuloCor({ nome, tamanho });
+      if (!rot && !qtd) continue;
+      if (!rot) return { erro: 'Coloque a cor ou o tamanho de cada linha (ou tire a linha).', campo: l.querySelector('.c-nome') };
+      if (!(qtd >= 1)) return { erro: `Coloque a quantidade de "${rot}".`, campo: l.querySelector('.c-qtd') };
+      if (!Number.isInteger(feitos) || feitos < 0 || feitos > qtd) return { erro: `Os prontos de "${rot}" precisam ficar entre 0 e ${qtd}.`, campo: l.querySelector('.c-feitos') };
+      cores.push(Object.assign({ nome, qtd, feitos }, tamanho ? { tamanho } : {}));
     }
     return { cores };
   }
@@ -1370,13 +1383,13 @@
     $('#gFeitos').readOnly = comCores; $('#gMais').hidden = comCores; $('#gMenos').hidden = comCores;
     $('#gTitulo').textContent = comCores ? `${p.titulo}: quantos de cada cor já estão prontos?` : `${p.titulo}: quantos já estão prontos?`;
     $('#gCores').replaceChildren(...(!comCores ? [] : p.cores.map((c, i) => {
-      const campo = el('input', { id: `gCor${i}`, type: 'number', inputmode: 'numeric', min: '0', max: String(c.qtd), step: '1', value: String(c.feitos), 'aria-label': `Prontos de ${c.nome}` });
+      const campo = el('input', { id: `gCor${i}`, type: 'number', inputmode: 'numeric', min: '0', max: String(c.qtd), step: '1', value: String(c.feitos), 'aria-label': `Prontos de ${rotuloCor(c)}` });
       const por = n => { campo.value = Math.max(0, Math.min(c.qtd, (Math.floor(Number(campo.value)) || 0) + n)); infoProgresso(); };
       campo.addEventListener('input', infoProgresso);
-      return el('div', { class: 'g-cor' }, bolinha(c.nome), el('div', { class: 'rot' }, c.nome, el('small', { text: `de ${nf.format(c.qtd)}` })),
+      return el('div', { class: 'g-cor' }, bolinha(c.nome), el('div', { class: 'rot' }, rotuloCor(c), el('small', { text: `de ${nf.format(c.qtd)}` })),
         el('div', { class: 'passo' },
-          el('button', { class: 'icone-btn', type: 'button', text: '−', 'aria-label': `Menos um ${c.nome}`, onclick: () => por(-1) }), campo,
-          el('button', { class: 'icone-btn', type: 'button', text: '+', 'aria-label': `Mais um ${c.nome}`, onclick: () => por(1) }),
+          el('button', { class: 'icone-btn', type: 'button', text: '−', 'aria-label': `Menos um ${rotuloCor(c)}`, onclick: () => por(-1) }), campo,
+          el('button', { class: 'icone-btn', type: 'button', text: '+', 'aria-label': `Mais um ${rotuloCor(c)}`, onclick: () => por(1) }),
           el('button', { class: 'btn', type: 'button', text: '✓ Todos', onclick: () => { campo.value = c.qtd; infoProgresso(); } })));
     })));
     $('#gAtalhos').replaceChildren(...(comCores ? [] : [

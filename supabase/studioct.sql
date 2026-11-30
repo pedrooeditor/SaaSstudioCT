@@ -490,7 +490,7 @@ alter table public.ct_pedidos add constraint ct_foto_mini_valida check (
 -- O nome do gatilho começa com "ct_a_" para rodar antes dos outros (que olham feitos e quantidade).
 create or replace function public.ct_somar_cores()
 returns trigger language plpgsql as $$
-declare c jsonb; lista jsonb := '[]'::jsonb; nome text; q integer; f integer; tq integer := 0; tf integer := 0;
+declare c jsonb; lista jsonb := '[]'::jsonb; nome text; tamanho text; q integer; f integer; tq integer := 0; tf integer := 0;
 begin
   if new.cores is null or jsonb_typeof(new.cores) <> 'array' or jsonb_array_length(new.cores) = 0 then
     new.cores := null;
@@ -498,13 +498,15 @@ begin
   end if;
   for c in select value from jsonb_array_elements(new.cores) loop
     nome := left(btrim(coalesce(c ->> 'nome', '')), 40);
+    tamanho := left(btrim(coalesce(c ->> 'tamanho', '')), 30);   -- v12: separar também por tamanho
     q := floor(coalesce((c ->> 'qtd')::numeric, 0));
     f := floor(coalesce((c ->> 'feitos')::numeric, 0));
-    if nome = '' or q < 1 or q > 1000000 then
-      raise exception 'Cada cor precisa de um nome e de uma quantidade maior que zero' using errcode = '23514';
+    if (nome = '' and tamanho = '') or q < 1 or q > 1000000 then
+      raise exception 'Cada linha precisa de uma cor ou um tamanho e de uma quantidade maior que zero' using errcode = '23514';
     end if;
     f := greatest(0, least(q, f));
-    lista := lista || jsonb_build_array(jsonb_build_object('nome', nome, 'qtd', q, 'feitos', f));
+    lista := lista || jsonb_build_array(jsonb_build_object('nome', nome, 'qtd', q, 'feitos', f)
+      || case when tamanho <> '' then jsonb_build_object('tamanho', tamanho) else '{}'::jsonb end);
     tq := tq + q; tf := tf + f;
   end loop;
   new.cores := lista;
