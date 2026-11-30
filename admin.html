@@ -68,6 +68,12 @@
   .busca svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--suave); }
   .lista { display: grid; gap: 12px; }
   .pedido { display: grid; gap: 10px; }
+  .lancado { display: block; margin-top: 2px; color: var(--suave); font-size: 12.5px; }
+  .tag-sub { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px; padding: 2px 9px; border-radius: 999px; background: var(--trilho); color: var(--texto); font-size: 12px; font-weight: 700; }
+  /* Subpedido: logo abaixo do pedido principal, com recuo e uma linha ligando os dois. */
+  .pedido.subpedido { margin-left: 18px; position: relative; }
+  .pedido.subpedido::before { content: ""; position: absolute; left: -12px; top: -12px; bottom: 24px; width: 2px; border-radius: 2px; background: var(--linha); }
+  @media (max-width: 720px) { .pedido.subpedido { margin-left: 12px; } .pedido.subpedido::before { left: -8px; } }
   .pedido-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .pedido h3 { margin: 0; font: 700 18px/1.25 var(--serifa); }
   .pedido .sub { color: var(--suave); font-size: 13.5px; }
@@ -550,8 +556,8 @@
   const digitos = v => String(v || '').replace(/\D/g, '');
   const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
   const terminoDe = p => new Date(CT.data(p.inicio).getTime() + Number(p.prazo_horas) * 3600000);
-  const linkCliente = p => {
-    const a = estudio().apelido;
+  const linkCliente = q => {
+    const p = raiz(q), a = estudio().apelido;
     return new URL(a && p.chave ? `./${a}/${p.numero}-${p.chave}` : './p/' + encodeURIComponent(p.codigo), location.href).href;
   };
   // ---------- Cores ----------
@@ -764,6 +770,16 @@
     return novo;
   }
 
+  /* ---------- Subpedidos e data de lançamento ---------- */
+  const paiDe = p => (p && p.pai_id && pedidos.find(x => x.id === p.pai_id)) || null;
+  const filhosDe = p => p.pai_id ? [] : pedidos.filter(x => x.pai_id === p.id).sort((a, b) => a.numero - b.numero);
+  const raiz = p => paiDe(p) || p;   // o cliente acompanha tudo pelo link do pedido principal
+  function dataLancamento(v) {
+    const d = CT.data(v), hoje = new Date(), dd = n => String(n).padStart(2, '0');
+    const dia = `${dd(d.getDate())}/${dd(d.getMonth() + 1)}` + (d.getFullYear() !== hoje.getFullYear() ? `/${d.getFullYear()}` : '');
+    return `${dia} às ${dd(d.getHours())}:${dd(d.getMinutes())} · ${CT.relativo(v)}`;
+  }
+
   /* ---------- Análise: mini painel com os números do estúdio (7, 30 e 90 dias) ---------- */
   let periodoAnalise = 30;
   const qtdPedidos = k => k === 1 ? '1 pedido' : `${nf.format(k)} pedidos`;
@@ -925,7 +941,14 @@
         q ? 'Confira o número do pedido ou o nome do cliente.' : pedidos.length ? 'Troque o filtro.' : 'Toque em "Novo pedido" para cadastrar o primeiro.'));
       return;
     }
-    lista.replaceChildren(...visiveis.map(cartao));
+    // Subpedido aparece logo abaixo do pedido principal (quando os dois estão na lista); sozinho, mostra de quem é.
+    const ids = new Set(visiveis.map(p => p.id)), cartoes = [];
+    for (const p of visiveis) {
+      if (p.pai_id && ids.has(p.pai_id)) continue;
+      cartoes.push(cartao(p));
+      for (const f of filhosDe(p)) if (ids.has(f.id)) cartoes.push(cartao(f));
+    }
+    lista.replaceChildren(...cartoes);
   }
   function linhaChapa(p) {
     const pc = porChapa(p);
@@ -949,10 +972,13 @@
       pg.quitado ? [' · ', el('span', { class: 'ok', text: 'pago ✓' })]
         : [pg.temSinal ? [' · ', pg.sinalPago ? el('span', { class: 'ok', text: `sinal de ${R(pg.sinal)} recebido ✓` }) : `aguardando sinal de ${R(pg.sinal)}`] : null,
           ' · a receber ', el('b', { text: R(pg.aReceber) })]);
-    return el('article', { class: 'cartao pedido', 'data-id': p.id },
+    return el('article', { class: 'cartao pedido' + (paiDe(p) ? ' subpedido' : ''), 'data-id': p.id },
       el('div', { class: 'pedido-topo' + (p.foto_mini ? ' com-foto' : '') },
         p.foto_mini ? el('button', { class: 'foto-pedido', type: 'button', 'aria-label': `Ver a foto do pedido ${p.titulo} em tela cheia`, title: 'Ver em tela cheia', onclick: () => verFoto(p) }, el('img', { src: p.foto_mini, alt: '' })) : null,
-        el('div', {}, el('h3', { text: p.titulo }), el('div', { class: 'sub' }, el('b', { class: 'num', text: `nº ${p.numero}` }), ' · ' + [p.cliente, p.tipo, envio.nome].filter(Boolean).join(' · '))),
+        el('div', {},
+          paiDe(p) ? el('span', { class: 'tag-sub', text: `↳ Subpedido do nº ${paiDe(p).numero}` }) : null,
+          el('h3', { text: p.titulo }), el('div', { class: 'sub' }, el('b', { class: 'num', text: `nº ${p.numero}` }), ' · ' + [p.cliente, p.tipo, envio.nome].filter(Boolean).join(' · ')),
+          el('small', { class: 'lancado', text: `Lançado em ${dataLancamento(p.criado_em)}` + (filhosDe(p).length ? ` · ${filhosDe(p).length === 1 ? '1 subpedido' : filhosDe(p).length + ' subpedidos'}` : '') })),
         el('span', { class: 'selo selo-' + selo[0] }, el('i'), selo[1])),
       el('div', { class: 'barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(p.quantidade), 'aria-valuenow': String(p.feitos), 'aria-label': `${pct}% pronto` }, el('span', { style: `width:${pct}%` })),
       el('div', { class: 'meta' },
@@ -976,6 +1002,14 @@
     if (p.etapa === 'pronto') return [`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, 'btn-cor', () => marcarEntregue(p)];
     return null;
   }
+  async function separarSubpedido(p) {
+    const pai = paiDe(p);
+    if (!(await confirmar(`Separar "${p.titulo}" do pedido nº ${pai.numero}? Ele vira um pedido independente, com o próprio link.`, 'Separar'))) return;
+    try {
+      await salvarPedido(p.id, { pai_id: null }); desenhar();
+      aviso(`Pedido nº ${p.numero} separado. Ele tem agora o próprio link.`, false, { rotulo: 'Ver link', fn: () => abrirLink(pedidos.find(x => x.id === p.id)) });
+    } catch (e) { aviso(erroAmigavel(e), true); }
+  }
   // "⋯": as outras ações, numa lista com botões grandes (no celular, sobe do pé da tela).
   function abrirAcoes(p) {
     const principal = acaoPrincipal(p), emAndamento = !fimEtapa(p.etapa), d = $('#dlgAcoes');
@@ -983,8 +1017,10 @@
     $('#tAcoes').textContent = `Pedido nº ${p.numero} · ${p.titulo}`;
     $('#acoesLista').replaceChildren(...[
       emAndamento ? item('📈 Atualizar progresso', () => abrirProgresso(p)) : null,
-      item('🔗 Link do cliente', () => abrirLink(p)),
+      item('🔗 Link do cliente', () => abrirLink(raiz(p))),
       item('✏️ Editar pedido', () => abrirPedido(p)),
+      !p.pai_id ? item('➕ Adicionar subpedido (mesmo cliente)', () => abrirPedido(null, p)) : null,
+      paiDe(p) ? item(`↩ Separar do pedido nº ${paiDe(p).numero}`, () => separarSubpedido(p)) : null,
       emAndamento && principal && principal[0] !== '✓ Pronto' ? item('✓ Marcar como pronto', () => marcarPronto(p)) : null,
       p.etapa === 'pronto' && principal && !/Marcar como/.test(principal[0]) ? item(`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, () => marcarEntregue(p)) : null
     ].filter(Boolean));
@@ -1167,9 +1203,10 @@
   });
   $('#pFotoTirar').addEventListener('click', () => { fotoForm = { mudou: true, foto: '', mini: '' }; $('#pFoto').value = ''; desenharFotoForm(); });
 
-  function abrirPedido(p) {
-    editando = p || null;
-    $('#tPedido').textContent = p ? 'Editar pedido' : 'Novo pedido';
+  let subDe = null;   // pedido principal do subpedido que está sendo criado
+  function abrirPedido(p, pai) {
+    editando = p || null; subDe = (!p && pai) || null;
+    $('#tPedido').textContent = p ? (paiDe(p) ? `Editar subpedido do nº ${paiDe(p).numero}` : 'Editar pedido') : subDe ? `Subpedido do nº ${subDe.numero} (${subDe.cliente || subDe.titulo})` : 'Novo pedido';
     $('#pTitulo').value = p ? p.titulo : '';
     $('#pTipo').value = p ? p.tipo : '';
     $('#pQtd').value = p ? p.quantidade : '';
@@ -1204,6 +1241,10 @@
     $('#pSinalPago').checked = Boolean(p && p.sinal_pago); $('#pQuitado').checked = Boolean(p && p.quitado);
     resumoPagamento();
     $('#btnExcluir').hidden = !p;
+    if (subDe) {   // mesmo cliente, telefone, atendimento e envio do pedido principal
+      $('#pCliente').value = subDe.cliente || ''; $('#pTel').value = CT.formatarFone(subDe.telefone);
+      $('#pAtend').value = subDe.whatsapp_atendimento || $('#pAtend').value; $('#pEnvio').value = subDe.envio || 'entrega';
+    }
     $('#pErro').textContent = '';
     document.querySelectorAll('#dlgPedido .invalido').forEach(n => n.classList.remove('invalido'));
     atualizarPrevisao(); dicaFone();
@@ -1272,6 +1313,7 @@
       valor: pgF.valor, frete: temValor ? pgF.frete : null, sinal_pct: temValor ? pgF.sinal : null,
       sinal_pago: sinalPago, quitado: temValor && Boolean(editando) && $('#pQuitado').checked
     };
+    if (!editando && subDe) campos.pai_id = subDe.id;
     // Marcou o sinal como recebido num pedido que esperava na fila: a produção começa agora.
     if (editando && !editando.sinal_pago && sinalPago && campos.etapa === 'fila') { campos.etapa = 'producao'; campos.inicio = new Date().toISOString(); }
     if (atend) ls.set(ATEND_KEY, atend);
@@ -1289,7 +1331,8 @@
       }
       fechar($('#dlgPedido'));
       desenhar();
-      if (!editando) abrirLink(novo, true);
+      if (!editando && subDe) { const pai = subDe; aviso(`Subpedido nº ${novo.numero} adicionado ao pedido nº ${pai.numero}. O cliente já vê pelo mesmo link.`, false, { rotulo: 'Ver link', fn: () => abrirLink(pai) }); }
+      else if (!editando) abrirLink(novo, true);
       else aviso('Pedido atualizado. O cliente já vê pelo mesmo link.');
       if (falhouFoto) setTimeout(() => aviso('O pedido foi salvo, mas a foto não. Tente de novo em "Editar".', true), editando ? 0 : 400);
     } catch (e) { erro(null, erroAmigavel(e)); }
@@ -1297,10 +1340,12 @@
   });
   $('#btnExcluir').addEventListener('click', async () => {
     if (!editando) return;
-    if (!(await confirmar(`Excluir o pedido "${editando.titulo}"? O link do cliente para de funcionar. Isso não pode ser desfeito.`, 'Excluir'))) return;
+    const nFilhos = filhosDe(editando).length;
+    if (!(await confirmar(`Excluir o pedido "${editando.titulo}"? O link do cliente para de funcionar. Isso não pode ser desfeito.` + (nFilhos ? ` ${nFilhos === 1 ? 'O subpedido vira um pedido independente' : `Os ${nFilhos} subpedidos viram pedidos independentes`}, com link próprio.` : ''), 'Excluir'))) return;
     try {
       await CT.pedir(`/rest/v1/ct_pedidos?id=eq.${editando.id}`, { metodo: 'DELETE', comLogin: true });
       pedidos = pedidos.filter(p => p.id !== editando.id);
+      pedidos.forEach(p => { if (p.pai_id === editando.id) p.pai_id = null; });   // os subpedidos viram pedidos independentes
       fechar($('#dlgPedido')); desenhar(); aviso('Pedido excluído.');
     } catch (e) { $('#pErro').textContent = erroAmigavel(e); }
   });

@@ -1149,6 +1149,14 @@ begin
     'estudio', json_build_object('nome', e.nome, 'cor', e.cor,
       'logo', case when p_logo_tenho is not null and md5(e.logo) = p_logo_tenho then null else e.logo end,
       'logo_md5', md5(e.logo), 'prazo_entrega', e.prazo_entrega, 'prazo_correios', e.prazo_correios),
+    -- Subpedidos (v11): cada um com o seu andamento e o seu pagamento.
+    'subpedidos', case when p.pai_id is null then coalesce((select json_agg(json_build_object(
+        'numero', s.numero, 'titulo', s.titulo, 'tipo', s.tipo, 'quantidade', s.quantidade, 'feitos', s.feitos,
+        'etapa', s.etapa, 'envio', s.envio, 'termino', s.inicio + make_interval(secs => s.prazo_horas * 3600),
+        'pagamento', case when s.valor is not null then json_build_object('valor', s.valor, 'frete', coalesce(s.frete, 0),
+          'sinal_pct', coalesce(s.sinal_pct, 0), 'sinal_pago', s.sinal_pago, 'quitado', s.quitado,
+          'pix_chave', e.pix_chave, 'pix_nome', e.pix_nome) end) order by s.numero)
+      from ct_pedidos s where s.pai_id = p.id and s.etapa <> 'cancelado'), '[]'::json) else '[]'::json end,
     -- No ritmo atual (só depois de 1 h de produção): horas para terminar o que falta.
     'ritmo_horas', case when p.etapa = 'producao' and p.feitos > 0 and p.feitos < p.quantidade and now() - p.inicio > interval '1 hour'
       then round(((p.quantidade - p.feitos) / (p.feitos / (extract(epoch from now() - p.inicio) / 3600)))::numeric, 2) end)
@@ -1185,6 +1193,29 @@ end;
 $$;
 drop trigger if exists ct_datas_pagamento on public.ct_pedidos;
 create trigger ct_datas_pagamento before insert or update on public.ct_pedidos for each row execute function public.ct_datas_pagamento();
+
+-- =====================================================================
+-- Versão 11: subpedidos. O mesmo cliente pediu outras coisas (ex.: Kit Natal + 100 corações):
+-- o subpedido fica ligado ao pedido principal (pai_id). O cliente vê tudo pelo link do principal;
+-- cada subpedido tem número, andamento e pagamento próprios. Só um nível (subpedido não tem subpedido).
+-- =====================================================================
+alter table public.ct_pedidos add column if not exists pai_id uuid references public.ct_pedidos (id) on delete set null;
+create index if not exists ct_pedidos_pai on public.ct_pedidos (pai_id) where pai_id is not null;
+create or replace function public.ct_checar_pai()
+returns trigger language plpgsql security definer set search_path = public, extensions as $$
+declare pai ct_pedidos;
+begin
+  if new.pai_id is null then return new; end if;
+  if new.pai_id = new.id then raise exception 'Subpedido inválido' using errcode = '22023'; end if;
+  select * into pai from ct_pedidos where id = new.pai_id;
+  if pai.id is null or pai.estudio_id is distinct from new.estudio_id then raise exception 'Pedido principal não encontrado' using errcode = '22023'; end if;
+  if pai.pai_id is not null then raise exception 'Um subpedido não pode ter subpedidos' using errcode = '22023'; end if;
+  if exists (select 1 from ct_pedidos where pai_id = new.id) then raise exception 'Este pedido já tem subpedidos' using errcode = '22023'; end if;
+  return new;
+end;
+$$;
+drop trigger if exists ct_checar_pai on public.ct_pedidos;
+create trigger ct_checar_pai before insert or update of pai_id on public.ct_pedidos for each row execute function public.ct_checar_pai();
 
 -- =====================================================================
 -- ADMINISTRADORES: troque pelo seu e-mail (em minúsculas).

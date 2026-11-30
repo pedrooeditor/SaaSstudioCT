@@ -77,6 +77,37 @@
         linha('A pagar quando ficar pronto', R(pg.aReceber), 'total')));
   }
 
+  // Subpedidos: o mesmo cliente pediu outras coisas. Cada um com o seu andamento e o seu pagamento.
+  function cartaoSubpedidos(p, tipos, o, pixJaNaTela) {
+    const subs = (p.subpedidos || []).filter(s => s.etapa !== 'cancelado');
+    if (!subs.length) return null;
+    const R = CT.dinheiro;
+    let pixDe = null;
+    const itens = subs.map(s => {
+      const etapa = ['pausado', 'acabamento'].includes(s.etapa) ? 'producao' : s.etapa;
+      const pronto = etapa === 'pronto' || etapa === 'entregue';
+      const pct = pronto ? 100 : Math.floor(s.feitos / s.quantidade * 100);
+      const pg = CT.pagamento(s.pagamento);
+      const esperaSinal = Boolean(pg && pg.temSinal && !pg.sinalPago && !pg.quitado && etapa === 'fila');
+      let linhaPg = null;
+      if (pg) {
+        if (pg.quitado) linhaPg = el('p', { class: 'sub-pg ok', text: `${R(pg.geral)} · pagamento confirmado ✓` });
+        else if (etapa === 'pronto' || etapa === 'entregue') { linhaPg = el('p', { class: 'sub-pg cobrar' }, 'Aguardando pagamento: ', el('b', { text: R(pg.aReceber) })); pixDe = pixDe || pg; }
+        else if (esperaSinal) { linhaPg = el('p', { class: 'sub-pg cobrar' }, `Sinal de ${nf.format(pg.pct)}% para começar: `, el('b', { text: R(pg.sinal) })); pixDe = pixDe || pg; }
+        else linhaPg = el('p', { class: 'sub-pg' }, `${R(pg.geral)} · a pagar quando ficar pronto: `, el('b', { text: R(pg.aReceber) }));
+      }
+      return el('div', { class: 'sub-item' },
+        el('div', { class: 'linha-tag' }, s.tipo ? el('span', { class: 'tipo', text: s.tipo }) : el('span'), el('span', { class: 'numero', text: `Pedido nº ${s.numero}` })),
+        el('h3', { text: s.titulo }),
+        el('div', { class: 'barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(s.quantidade), 'aria-valuenow': String(pronto ? s.quantidade : s.feitos), 'aria-label': `${pct}% pronto` }, el('span', { style: `width:${pct}%` })),
+        el('p', { class: 'sub-info' }, el('b', { text: `${nf.format(pronto ? s.quantidade : s.feitos)} de ${nf.format(s.quantidade)}` }), ` prontos · ${CT.nomeEtapa(etapa, s.envio)}`,
+          !pronto && !esperaSinal && etapa !== 'cancelado' ? ` · previsão ${CT.quando(s.termino)}` : ''),
+        linhaPg);
+    });
+    return el('section', { class: 'cartao bloco subpedidos' }, el('h2', { text: subs.length === 1 ? 'Também no seu pedido' : `Também no seu pedido (${subs.length})` }),
+      ...itens, pixDe && !pixJaNaTela ? caixaPix(pixDe, o) : null);
+  }
+
   function telaPedido(alvo, p, o = {}) {
     const estudio = p.estudio || { nome: '' };
     const agora = o.agora || Date.now();
@@ -140,6 +171,7 @@
       : null;
     // O que pede ação do cliente (pagar) vem antes das etapas; o resumo do pagamento vem depois da produção.
     const pedeAcao = devePagar || (pagamento && pagamento.classList.contains('pagar'));
+    const subpedidos = cartaoSubpedidos(p, tipos, o, Boolean(pagamento && pagamento.querySelector('.pix')));
 
     alvo.classList.add('acomp');
     alvo.classList.toggle('concluido', pronto);
@@ -159,6 +191,7 @@
               el('div', { class: 'num' }, el('span', { text: 'Total do pedido' }), el('b', { text: nf.format(p.quantidade) })))))),
       faixa,
       pedeAcao ? pagamento : null,
+      subpedidos,
       etapa === 'cancelado' ? null : el('section', { class: 'cartao' }, etapas,
         // Frase curta sobre a etapa atual (Na fila e Em produção; as outras já têm o aviso verde).
         etapa === 'fila' ? el('p', { class: 'etapa-desc', text: esperaSinal

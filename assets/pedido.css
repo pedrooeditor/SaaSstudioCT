@@ -78,3 +78,14 @@
 .acomp .quitado { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--verde-escuro); }
 .acomp .quitado i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--verde); color: #fff; font-style: normal; }
 @media (max-width: 380px) { .acomp .progresso { grid-template-columns: 1fr; justify-items: center; } .acomp .lado { width: 100%; } .acomp .pct { justify-content: center; } }
+
+/* Subpedidos: outros itens do mesmo cliente, cada um com o seu andamento e pagamento. */
+.subpedidos { display: grid; gap: 12px; }
+.subpedidos h2 { margin-bottom: 0; }
+.sub-item { display: grid; gap: 6px; padding: 12px; border-radius: 14px; background: var(--fundo); border: 1px solid var(--linha); }
+.sub-item h3 { margin: 0; font-size: 17px; font-family: var(--serifa); }
+.sub-item .linha-tag { margin: 0; }
+.sub-info, .sub-pg { margin: 0; font-size: 14px; color: var(--suave); }
+.sub-info b, .sub-pg b { color: var(--texto); }
+.sub-pg.ok { color: var(--verde-escuro); font-weight: 650; }
+.sub-pg.cobrar { color: var(--alerta); font-weight: 650; }
