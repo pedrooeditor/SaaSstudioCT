@@ -97,3 +97,4 @@
 .grupo-pg .conta li.item-cab span { color: var(--texto); font-weight: 700; }
 .grupo-pg .conta li.item-cab small { color: var(--suave); font-size: 12.5px; white-space: nowrap; }
 .grupo-pg .conta li:not(.item-cab):not(.total) span { padding-left: 10px; }
+.grupo-pg .conta li.subtotal span { color: var(--texto); font-weight: 650; }

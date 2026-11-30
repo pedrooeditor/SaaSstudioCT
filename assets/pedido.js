@@ -99,17 +99,25 @@
       el('h2', { text: subs.length === 1 ? 'Também no seu pedido' : `Também no seu pedido (${subs.length})` }), ...itens);
   }
 
-  // Linhas de um item na conta: por cor/tamanho (até 4 linhas) ou o item inteiro, com o preço de cada um.
+  // Linhas de um item na conta: agrupadas por cor/tamanho ("5 × Rosa c/ branco"), sem os nomes (que são só do estúdio).
   function linhasItem(item, pg) {
     const R = CT.dinheiro, unit = pg.valor / item.quantidade, exato = Math.abs(unit * 100 - Math.round(unit * 100)) < 1e-6;
-    const cores = Array.isArray(item.cores) && item.cores.length && item.cores.length <= 4 ? item.cores : null;
-    const rot = c => [c.nome, c.tamanho].filter(x => x && String(x).trim()).join(' · ');
-    const linhas = (cores || [{ qtd: item.quantidade }]).map(c => {
-      const nome = cores ? rot(c) : item.titulo;
-      const valor = exato ? Math.round(unit * c.qtd * 100) / 100 : cores ? null : pg.valor;
-      return linha(`${nf.format(c.qtd)} × ${nome}` + (exato ? ` (${R(unit)} cada)` : ''), valor == null ? '' : R(valor));
-    });
-    if (!exato && cores) linhas.push(linha('Valor', R(pg.valor)));
+    const grupos = new Map();
+    for (const c of (Array.isArray(item.cores) ? item.cores : [])) {
+      const k = [c.nome, c.tamanho].filter(x => x && String(x).trim()).join(' · ');
+      grupos.set(k, (grupos.get(k) || 0) + (Number(c.qtd) || 0));
+    }
+    const lista = [...grupos].filter(([k]) => k);
+    const preco = q => exato ? R(Math.round(unit * q * 100) / 100) : '';
+    const cada = exato ? ` (${R(unit)} cada)` : '';
+    const linhas = [];
+    if (lista.length > 1 && lista.length <= 8) {
+      lista.forEach(([k, q]) => linhas.push(linha(`${nf.format(q)} × ${k}${cada}`, preco(q))));
+      linhas.push(linha(`Total: ${nf.format(item.quantidade)} × ${item.titulo}`, R(pg.valor), 'subtotal'));
+    } else {
+      const k = lista.length === 1 ? ` · ${lista[0][0]}` : '';
+      linhas.push(linha(`${nf.format(item.quantidade)} × ${item.titulo}${k}${cada}`, R(pg.valor)));
+    }
     if (pg.frete > 0) linhas.push(linha('Frete', R(pg.frete)));
     return linhas;
   }

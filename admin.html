@@ -205,20 +205,39 @@
   #dlgFoto .carregando-foto { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgb(0 0 0 / .55); font-size: 14px; }
   /* Cores do pedido */
   .cores-form { display: grid; gap: 8px; padding-bottom: 12px; }
-  .cor-cab, .cor-linha { display: grid; grid-template-columns: 18px minmax(0, 1.2fr) minmax(0, 1fr) 68px 68px 40px; gap: 6px; align-items: center; }
-  /* Celular: cor e tamanho em cima; quantidade e prontos embaixo. */
-  @media (max-width: 560px) {
-    .cor-cab { display: none; }
-    .cor-linha { grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr) 40px; padding-bottom: 8px; border-bottom: 1px dashed var(--linha); }
-    .cor-linha .c-qtd { grid-column: 2; grid-row: 2; } .cor-linha .c-feitos { grid-column: 3; grid-row: 2; }
-  }
-  .cor-cab { font-size: 12px; font-weight: 700; color: var(--suave); }
-  .cor-linha input { width: 100%; min-height: 42px; padding: 0 10px; border: 1px solid var(--linha); border-radius: 10px; background: #fff; font-size: 16px; }
-  .cor-linha .icone-btn { width: 40px; height: 40px; }
+  /* Campos escolhidos por pedido (Cor, Tamanho, Nome): só aparecem nas linhas os campos ligados. */
+  .campos-sep { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .campos-sep .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--linha); background: #fff; font-size: 14px; font-weight: 650; }
+  .campos-sep .chip.on { background: var(--cor); border-color: var(--cor); color: var(--texto-btn); }
+  .campos-sep .chip.on::after { content: "×"; font-size: 17px; line-height: 1; opacity: .8; }
+  .campos-sep small { color: var(--suave); font-size: 12.5px; }
+  .mesma-cor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .mesma-cor input[type=text], .mesma-cor #pCorTodas { flex: 1 1 180px; min-height: 42px; padding: 0 10px; border: 1px solid var(--linha); border-radius: 10px; background: #fff; font-size: 16px; }
+  .check-mesma { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; }
+  .acoes-sep { display: flex; flex-wrap: wrap; gap: 8px; } .acoes-sep .btn { flex: 1 1 160px; }
+  .colar-nomes { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: #fff; border: 1px dashed var(--linha); }
+  .colar-nomes input, .colar-nomes textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--linha); border-radius: 10px; font-size: 16px; }
+  .cor-linha { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding-bottom: 6px; border-bottom: 1px dashed var(--linha); }
+  .cor-linha input { min-width: 0; min-height: 42px; padding: 0 8px; border: 1px solid var(--linha); border-radius: 10px; background: #fff; font-size: 16px; }
+  .cor-linha .c-nome, .cor-linha .c-tam, .cor-linha .c-txt { flex: 1 1 80px; }
+  .cor-linha .c-qtd, .cor-linha .c-feitos { flex: 0 0 54px; width: 54px; padding: 0 4px; text-align: center; }
+  .cor-linha .icone-btn { width: 38px; height: 38px; flex: none; }
+  #pCoresBox.sem-cor .c-nome, #pCoresBox.sem-cor .cor-linha .bolinha, #pCoresBox.mesma .cor-linha .c-nome,
+  #pCoresBox.sem-tam .c-tam, #pCoresBox.sem-nome .c-txt, #pCoresBox.novo .c-feitos { display: none; }
   .bolinha { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgb(0 0 0 / .18); flex: none; }
+  /* Cartão: nomes agrupados por cor, como etiquetas; tocar marca a peça como pronta. */
+  .grupo-nomes { display: grid; gap: 6px; }
+  .gn-cab { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+  .gn-cab b:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .gn-cab .qt { font-size: 14px; color: var(--suave); white-space: nowrap; }
+  .gn-cab .qt b { color: var(--texto); }
+  .chips-nomes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip-nome { min-height: 34px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--linha); background: #fff; font-size: 13.5px; font-weight: 650; color: var(--texto); }
+  .chip-nome.feito { background: var(--verde-fundo); border-color: var(--verde); color: var(--verde-escuro); }
+  .chip-nome:disabled { opacity: 1; cursor: default; }
   .cores-pedido { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--fundo); }
   .cor-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 40px; }
-  .cor-item .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+  .cor-item .nome { overflow-wrap: anywhere; font-weight: 650; line-height: 1.25; }
   .cor-item .qt { font-size: 14px; color: var(--suave); white-space: nowrap; }
   .cor-item .qt b { color: var(--texto); }
   .cor-item .botoes { display: flex; gap: 6px; }
@@ -301,12 +320,24 @@
       <div class="campo"><label for="pTipo">Tipo do pedido</label><input id="pTipo" list="tipos" maxlength="60" placeholder="Ex.: Decoração"></div>
       <div class="campo"><label for="pQtd">Quantidade total *</label><input id="pQtd" type="number" inputmode="numeric" min="1" step="1" placeholder="Ex.: 30"><small id="pQtdDica" hidden>Soma das linhas (cor e tamanho).</small></div>
       <details class="chapas inteiro" id="pCoresBox">
-        <summary>+ Separar por cor ou tamanho (só você vê)</summary>
+        <summary>+ Separar por cor, tamanho ou nome (só você vê)</summary>
         <div class="cores-form">
-          <div class="cor-cab"><span></span><span>Cor</span><span>Tamanho</span><span>Qtd</span><span>Prontos</span><span></span></div>
+          <div class="campos-sep" id="pCampos" role="group" aria-label="Campos de cada linha"></div>
+          <div class="mesma-cor" id="pMesmaBox" hidden>
+            <label class="check-mesma"><input type="checkbox" id="pMesma"> Mesma cor para todas</label>
+            <input id="pCorTodas" list="sugCores" maxlength="40" placeholder="Cor de todas (ex.: Verde)" aria-label="Cor de todas as linhas" hidden>
+          </div>
           <div id="pCores" style="display:grid;gap:8px"></div>
-          <button class="btn" type="button" id="pCorMais">+ Adicionar linha</button>
-          <small style="color:var(--suave);font-size:12.5px">Preencha a cor, o tamanho ou os dois (ex.: 3 árvores verdes: Verde · P, Verde · M, Verde · G). Para você se organizar na produção; o cliente vê só o total.</small>
+          <div class="acoes-sep">
+            <button class="btn" type="button" id="pCorMais">+ Adicionar linha</button>
+            <button class="btn" type="button" id="pColarNomes" hidden>📋 Colar lista de nomes</button>
+          </div>
+          <div class="colar-nomes" id="pColarBox" hidden>
+            <input id="pColarCor" list="sugCores" maxlength="40" placeholder="Cor destes nomes (ex.: Rosa c/ branco)" aria-label="Cor destes nomes">
+            <textarea id="pColarTexto" rows="5" placeholder="Um nome por linha" aria-label="Lista de nomes, um por linha"></textarea>
+            <button class="btn btn-cor" type="button" id="pColarOk">Adicionar estes nomes</button>
+          </div>
+          <small style="color:var(--suave);font-size:12.5px">Escolha os campos que este pedido precisa. Para você se organizar na produção: o cliente vê só o total, agrupado por cor e tamanho, sem os nomes.</small>
           <datalist id="sugTamanhos"><option value="P"><option value="M"><option value="G"><option value="GG"><option value="Pequeno"><option value="Médio"><option value="Grande"></datalist>
         </div>
       </details>
@@ -579,9 +610,9 @@
   };
   // ---------- Cores ----------
   const temCores = p => Array.isArray(p.cores) && p.cores.length > 0;
-  const copiaCores = p => (p.cores || []).map(c => Object.assign({ nome: c.nome || '', qtd: c.qtd, feitos: c.feitos }, c.tamanho ? { tamanho: c.tamanho } : {}));
+  const copiaCores = p => (p.cores || []).map(c => Object.assign({ nome: c.nome || '', qtd: c.qtd, feitos: c.feitos }, c.tamanho ? { tamanho: c.tamanho } : {}, c.texto ? { texto: c.texto } : {}));
   // Como cada linha aparece: "Verde · Grande", só "Verde" ou só "Grande".
-  const rotuloCor = c => [c.nome, c.tamanho].filter(x => x && String(x).trim()).join(' · ');
+  const rotuloCor = c => [c.nome, c.tamanho, c.texto].filter(x => x && String(x).trim()).join(' · ');
   const NOMES_COR = [['rosa', '#F29BBF'], ['pink', '#F29BBF'], ['vermelh', '#D64545'], ['vinho', '#8E2440'], ['bordo', '#8E2440'], ['azul claro', '#8CC4F2'], ['azul bebe', '#8CC4F2'], ['celeste', '#8CC4F2'],
     ['azul marinho', '#1F3A6B'], ['marinho', '#1F3A6B'], ['azul', '#3B7DD8'], ['verde claro', '#9AD98B'], ['verde', '#3BA55C'], ['amarel', '#F2C94C'], ['laranja', '#F2994A'], ['roxo', '#8E5BD8'], ['lilas', '#C39BD3'],
     ['violeta', '#8E5BD8'], ['preto', '#222222'], ['branco', '#FFFFFF'], ['cinza', '#9AA0A6'], ['grafite', '#4A4F57'], ['marrom', '#8B5A2B'], ['bege', '#E8D5B0'], ['creme', '#F3E6C8'], ['dourad', '#D4AF37'],
@@ -593,7 +624,16 @@
     const achou = NOMES_COR.find(([k]) => n.includes(k));
     return achou ? achou[1] : 'conic-gradient(#F29BBF, #F2C94C, #3BA55C, #3B7DD8, #8E5BD8, #F29BBF)';
   }
-  const bolinha = nome => el('span', { class: 'bolinha', style: `background:${corDoNome(nome)}`, 'aria-hidden': 'true' });
+  // "Rosa c/ branco" ou "rosa com branco": bolinha metade de cada cor.
+  function fundoBolinha(nome) {
+    const partes = String(nome || '').split(/\s+(?:c\/|com|e)\s*|\s*\/\s*|\s*\+\s*/i).filter(Boolean);
+    if (partes.length === 2) {
+      const [a, b] = partes.map(corDoNome);
+      if (/^#/.test(a) && /^#/.test(b)) return `linear-gradient(135deg, ${a} 0 50%, ${b} 50% 100%)`;
+    }
+    return corDoNome(nome);
+  }
+  const bolinha = nome => el('span', { class: 'bolinha', style: `background:${fundoBolinha(nome)}`, 'aria-hidden': 'true' });
 
   // ---------- Foto de referência ----------
   // A foto é reduzida no próprio celular: uma versão grande (para a tela cheia) e uma miniatura quadrada (para o cartão).
@@ -1116,6 +1156,24 @@
   // Lista de cores no cartão: cada cor tem o seu +1 e o "✓ Todos" (concluí todas as peças desta cor).
   function blocoCores(p, emAndamento) {
     if (!temCores(p)) return null;
+    // Linhas com nome (ex.: chaveiros com o nome de cada pessoa): agrupadas por cor, cada nome uma etiqueta.
+    if (p.cores.every(c => c.texto)) {
+      const grupos = new Map();
+      p.cores.forEach((c, i) => { const k = [c.nome, c.tamanho].filter(Boolean).join(' · '); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push([c, i]); });
+      return el('div', { class: 'cores-pedido', role: 'list', 'aria-label': 'Peças do pedido' }, [...grupos].map(([k, itens]) => {
+        const q = itens.reduce((t, [c]) => t + c.qtd, 0), f = itens.reduce((t, [c]) => t + c.feitos, 0);
+        return el('div', { class: 'grupo-nomes', role: 'listitem' },
+          el('div', { class: 'gn-cab' }, k ? bolinha(itens[0][0].nome) : null, el('b', { text: k || 'Nomes' }),
+            el('span', { class: 'qt' }, el('b', { text: nf.format(f) }), ` de ${nf.format(q)}`)),
+          el('div', { class: 'chips-nomes' }, itens.map(([c, i]) => {
+            const feito = c.feitos >= c.qtd;
+            return el('button', { type: 'button', class: 'chip-nome' + (feito ? ' feito' : ''), 'aria-pressed': String(feito), disabled: !emAndamento,
+              title: emAndamento ? (feito ? 'Tocar para desfazer' : 'Tocar quando ficar pronto') : '', onclick: () => mudarCor(p, i, feito ? 0 : c.qtd) },
+              (feito ? '✓ ' : '') + c.texto + (c.qtd > 1 ? ` ×${c.qtd}` : ''));
+          })),
+          el('div', { class: 'mini-barra', 'aria-hidden': 'true' }, el('span', { style: `width:${Math.floor(f / q * 100)}%` })));
+      }));
+    }
     return el('div', { class: 'cores-pedido', role: 'list', 'aria-label': 'Cores do pedido' }, p.cores.map((c, i) => {
       const feita = c.feitos >= c.qtd;
       return el('div', { class: 'cor-item' + (feita ? ' feita' : ''), role: 'listitem' },
@@ -1238,30 +1296,77 @@
   }
   $('#pTel').addEventListener('input', dicaFone);
   // ---------- Formulário: cores ----------
+  // Campos das linhas deste pedido: você liga só o que precisa (Cor, Tamanho, Nome). A quantidade está sempre lá.
+  const CAMPOS_SEP = [['cor', 'Cor'], ['tam', 'Tamanho'], ['nome', 'Nome/escrita']];
+  let camposSep = new Set(['cor']);
+  function aplicarCampos() {
+    const box = $('#pCoresBox'), mesma = camposSep.has('cor') && $('#pMesma').checked;
+    box.classList.toggle('sem-cor', !camposSep.has('cor')); box.classList.toggle('sem-tam', !camposSep.has('tam'));
+    box.classList.toggle('sem-nome', !camposSep.has('nome')); box.classList.toggle('mesma', mesma);
+    $('#pMesmaBox').hidden = !camposSep.has('cor'); $('#pCorTodas').hidden = !mesma;
+    $('#pColarNomes').hidden = !camposSep.has('nome');
+    if (!camposSep.has('nome')) $('#pColarBox').hidden = true;
+    $('#pColarCor').hidden = !camposSep.has('cor') || mesma;
+    $('#pCampos').replaceChildren(el('small', { text: 'Campos:' }), ...CAMPOS_SEP.map(([id, nome]) => {
+      const on = camposSep.has(id);
+      return el('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), 'aria-pressed': String(on), 'data-campo': id,
+        title: on ? `Tirar o campo ${nome}` : `Mostrar o campo ${nome}`, text: on ? nome : `+ ${nome}`,
+        onclick: () => {
+          if (on && camposSep.size === 1) return aviso('Deixe pelo menos um campo (cor, tamanho ou nome).', true);
+          if (on) camposSep.delete(id); else camposSep.add(id);
+          aplicarCampos();
+        } });
+    }));
+    for (const l of $('#pCores').children) atualizarBolinha(l);
+  }
+  function atualizarBolinha(l) {
+    const mesma = camposSep.has('cor') && $('#pMesma').checked;
+    l.querySelector('.bolinha').style.background = fundoBolinha(mesma ? $('#pCorTodas').value : l.querySelector('.c-nome').value);
+  }
+  function prepararCampos(p) {
+    const cores = p && temCores(p) ? p.cores : [];
+    camposSep = new Set();
+    if (cores.some(c => c.nome)) camposSep.add('cor');
+    if (cores.some(c => c.tamanho)) camposSep.add('tam');
+    if (cores.some(c => c.texto)) camposSep.add('nome');
+    if (!camposSep.size) camposSep.add('cor');
+    const nomes = [...new Set(cores.map(c => c.nome || ''))];
+    const mesma = cores.length > 1 && nomes.length === 1 && nomes[0] !== '' && (camposSep.has('tam') || camposSep.has('nome'));
+    $('#pMesma').checked = mesma; $('#pCorTodas').value = mesma ? nomes[0] : '';
+    $('#pColarBox').hidden = true; $('#pColarTexto').value = ''; $('#pColarCor').value = '';
+    $('#pCoresBox').classList.toggle('novo', !p);
+    aplicarCampos();
+  }
   function linhaCor(c = {}) {
-    const nome = el('input', { class: 'c-nome', list: 'sugCores', maxlength: '40', placeholder: 'Ex.: Verde', value: c.nome || '', 'aria-label': 'Cor' });
-    const tam = el('input', { class: 'c-tam', list: 'sugTamanhos', maxlength: '30', placeholder: 'Ex.: Grande', value: c.tamanho || '', 'aria-label': 'Tamanho' });
+    const nome = el('input', { class: 'c-nome', list: 'sugCores', maxlength: '40', placeholder: 'Cor (ex.: Rosa c/ branco)', value: c.nome || '', 'aria-label': 'Cor' });
+    const tam = el('input', { class: 'c-tam', list: 'sugTamanhos', maxlength: '30', placeholder: 'Tamanho', value: c.tamanho || '', 'aria-label': 'Tamanho' });
+    const txt = el('input', { class: 'c-txt', maxlength: '60', placeholder: 'Nome/escrita', value: c.texto || '', 'aria-label': 'Nome ou escrita da peça' });
     const qtd = el('input', { class: 'c-qtd', type: 'number', inputmode: 'numeric', min: '1', step: '1', placeholder: 'Qtd', value: c.qtd || '', 'aria-label': 'Quantidade desta linha' });
     const feitos = el('input', { class: 'c-feitos', type: 'number', inputmode: 'numeric', min: '0', step: '1', placeholder: 'Prontos', value: c.feitos || '', 'aria-label': 'Prontos desta linha' });
-    const bol = bolinha(c.nome);
-    const linha = el('div', { class: 'cor-linha' }, bol, nome, tam, qtd, feitos,
+    const linha = el('div', { class: 'cor-linha' }, bolinha(c.nome), nome, tam, txt, qtd, feitos,
       el('button', { class: 'icone-btn', type: 'button', 'aria-label': 'Tirar esta linha', title: 'Tirar esta linha', onclick: () => { linha.remove(); somarCoresForm(); } }, svg('i-x')));
-    nome.addEventListener('input', () => { bol.style.background = corDoNome(nome.value); });
+    nome.addEventListener('input', () => atualizarBolinha(linha));
     [qtd, feitos].forEach(x => x.addEventListener('input', somarCoresForm));
+    if (typeof camposSep !== 'undefined' && $('#pMesma')) setTimeout(() => atualizarBolinha(linha));
     return linha;
   }
-  // Lê as cores do formulário. Linha vazia é ignorada; linha pela metade dá erro.
+  // Lê as linhas do formulário (só os campos ligados). Linha vazia é ignorada; linha pela metade dá erro.
   function lerCores() {
-    const cores = [];
+    const cores = [], mesma = camposSep.has('cor') && $('#pMesma').checked, corTodas = $('#pCorTodas').value.trim();
+    if (mesma && !corTodas && $('#pCores').children.length) return { erro: 'Escreva a cor de todas (ou desmarque "Mesma cor para todas").', campo: $('#pCorTodas') };
     for (const l of $('#pCores').children) {
-      const nome = l.querySelector('.c-nome').value.trim(), tamanho = l.querySelector('.c-tam').value.trim();
+      const nome = camposSep.has('cor') ? (mesma ? corTodas : l.querySelector('.c-nome').value.trim()) : '';
+      const tamanho = camposSep.has('tam') ? l.querySelector('.c-tam').value.trim() : '';
+      const texto = camposSep.has('nome') ? l.querySelector('.c-txt').value.trim() : '';
       const qtd = inteiro(l.querySelector('.c-qtd').value), feitos = inteiro(l.querySelector('.c-feitos').value) || 0;
-      const rot = rotuloCor({ nome, tamanho });
-      if (!rot && !qtd) continue;
-      if (!rot) return { erro: 'Coloque a cor ou o tamanho de cada linha (ou tire a linha).', campo: l.querySelector('.c-nome') };
+      const proprio = [mesma ? '' : nome, tamanho, texto].some(Boolean);
+      if (!proprio && !qtd) continue;
+      const rot = rotuloCor({ nome, tamanho, texto });
+      const primeiro = l.querySelector(camposSep.has('cor') && !mesma ? '.c-nome' : camposSep.has('tam') ? '.c-tam' : '.c-txt');
+      if (!rot) return { erro: 'Preencha cada linha (ou tire a linha).', campo: primeiro };
       if (!(qtd >= 1)) return { erro: `Coloque a quantidade de "${rot}".`, campo: l.querySelector('.c-qtd') };
       if (!Number.isInteger(feitos) || feitos < 0 || feitos > qtd) return { erro: `Os prontos de "${rot}" precisam ficar entre 0 e ${qtd}.`, campo: l.querySelector('.c-feitos') };
-      cores.push(Object.assign({ nome, qtd, feitos }, tamanho ? { tamanho } : {}));
+      cores.push(Object.assign({ nome, qtd, feitos }, tamanho ? { tamanho } : {}, texto ? { texto } : {}));
     }
     return { cores };
   }
@@ -1274,7 +1379,24 @@
     if (usa) { $('#pQtd').value = q; $('#pFeitos').value = Math.min(f, q); }
     if ($('#pPorChapa').value) calcularChapas('qtd');
   }
-  $('#pCorMais').addEventListener('click', () => { const l = linhaCor(); $('#pCores').append(l); l.querySelector('.c-nome').focus(); });
+  $('#pCorMais').addEventListener('click', () => {
+    const l = linhaCor(); $('#pCores').append(l);
+    l.querySelector(camposSep.has('cor') && !$('#pMesma').checked ? '.c-nome' : camposSep.has('tam') ? '.c-tam' : camposSep.has('nome') ? '.c-txt' : '.c-qtd').focus();
+  });
+  $('#pMesma').addEventListener('change', () => { if ($('#pMesma').checked && !$('#pCorTodas').value) { const c = [...$('#pCores').children].map(l => l.querySelector('.c-nome').value.trim()).find(Boolean); if (c) $('#pCorTodas').value = c; } aplicarCampos(); if ($('#pMesma').checked) $('#pCorTodas').focus(); });
+  $('#pCorTodas').addEventListener('input', () => { for (const l of $('#pCores').children) atualizarBolinha(l); });
+  $('#pColarNomes').addEventListener('click', () => { $('#pColarBox').hidden = !$('#pColarBox').hidden; aplicarCampos(); if (!$('#pColarBox').hidden) ($('#pColarCor').hidden ? $('#pColarTexto') : $('#pColarCor')).focus(); });
+  // Lista de nomes colada: cada nome vira uma linha de 1 peça, com a cor escolhida.
+  $('#pColarOk').addEventListener('click', () => {
+    const nomes = $('#pColarTexto').value.split(/\n|;/).map(x => x.replace(/^\s*[-•*\d.)]+\s*/, '').trim()).filter(Boolean);
+    if (!nomes.length) return $('#pColarTexto').focus();
+    const cor = $('#pColarCor').hidden ? '' : $('#pColarCor').value.trim();
+    // Tira as linhas ainda vazias antes de acrescentar.
+    [...$('#pCores').children].forEach(l => { if (!['.c-nome', '.c-tam', '.c-txt', '.c-qtd'].some(q => l.querySelector(q).value.trim())) l.remove(); });
+    nomes.forEach(n => $('#pCores').append(linhaCor({ nome: cor, texto: n.slice(0, 60), qtd: 1 })));
+    $('#pColarTexto').value = ''; $('#pColarBox').hidden = true; somarCoresForm(); aplicarCampos();
+    aviso(`${nomes.length === 1 ? '1 nome adicionado' : nomes.length + ' nomes adicionados'}${cor ? ` em ${cor}` : ''}.`);
+  });
   $('#pCoresBox').addEventListener('toggle', () => { if ($('#pCoresBox').open && !$('#pCores').children.length) { $('#pCores').append(linhaCor(), linhaCor()); } });
 
   // ---------- Formulário: foto ----------
@@ -1316,6 +1438,7 @@
     $('#pChapas').open = Boolean(p && p.chapas);
     $('#pCores').replaceChildren(...(p && temCores(p) ? p.cores.map(c => linhaCor(c)) : []));
     $('#pCoresBox').open = Boolean(p && temCores(p));
+    prepararCampos(p);
     somarCoresForm();
     fotoForm = { mudou: false, foto: null, mini: p ? p.foto_mini || '' : '' };
     desenharFotoForm(); $('#pFoto').value = '';
