@@ -61,6 +61,7 @@ manda um link e o cliente acompanha a produção, o prazo e o pagamento (Pix do 
 - Nada do que é organização do estúdio (telefone, foto, nomes das linhas, notas) sai em `ct_pedido_publico`.
 - Nunca coloque segredo em arquivo, commit ou mensagem. As chaves do Supabase e do Resend ficam no ambiente (o proxy injeta).
 - Banco de verdade: leitura livre com `ferramentas/sql.py`. Mudança só com OK do CEO, sempre pelo motor `ferramentas/aplicar-banco.sh` (faz backup antes).
+- Nunca junte num mesmo comando algo que você não foi autorizado a rodar (ex.: `ativar`): rode só o comando pedido.
 
 ## Integrações
 - **Cakto**: produto "Montra 3D – Plano mensal" (id `026c6c42-bb99-40ea-827b-fa13a5cfbcfe`, checkout `https://pay.cakto.com.br/mrcmh5t`),
