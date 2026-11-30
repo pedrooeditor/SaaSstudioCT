@@ -96,7 +96,7 @@
   .pedido .chapa { font-size: 13.5px; color: var(--suave); }
   .pedido .chapa b { color: var(--texto); }
   .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
-  .acoes .btn { min-height: 42px; padding: 0 12px; font-size: 14px; }
+  .acoes .btn { min-height: 44px; min-width: 44px; padding: 0 12px; font-size: 14px; }
   .acoes .grande { flex: 1 1 160px; min-height: 46px; font-size: 15px; }
   /* Cartão enxuto: atalhos de produção, uma ação principal grande e o resto no "⋯". */
   .acoes .linha-principal { display: flex; gap: 8px; flex: 1 1 230px; }
@@ -105,10 +105,10 @@
   .lista-acoes { display: grid; gap: 8px; }
   .lista-acoes .btn { justify-content: flex-start; min-height: 52px; font-size: 15.5px; }
   @media (max-width: 720px) { #dlgAcoes { width: 100%; max-width: none; margin: auto 0 0; border-radius: 22px 22px 0 0; } #dlgAcoes .dlg-corpo { padding-bottom: calc(18px + env(safe-area-inset-bottom)); } }
-  .dica-app { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--cartao); border: 1px solid var(--linha); font-size: 14px; }
+  .dica-app { display: flex; align-items: center; gap: 8px; margin: -2px 0 8px; padding: 5px 8px 5px 12px; border-radius: 12px; background: var(--cartao); border: 1px solid var(--linha); font-size: 13.5px; }
   .dica-app span { flex: 1; min-width: 0; }
-  .dica-app .btn { min-height: 38px; padding: 0 12px; font-size: 14px; }
-  .dica-app .icone-btn { width: 34px; height: 34px; }
+  .dica-app .btn { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
+  .dica-app .icone-btn { width: 36px; height: 36px; }
   .passos-app { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
   .passos-app li { padding-left: 2px; }
   .vazio { text-align: center; padding: 40px 16px; color: var(--suave); }
@@ -128,7 +128,7 @@
   .contador input { text-align: center; font: 700 28px var(--serifa) !important; min-height: 60px !important; }
   .contador .icone-btn { width: 56px; height: 56px; font-size: 22px; font-weight: 800; }
   .atalhos { display: flex; flex-wrap: wrap; gap: 8px; }
-  .atalhos .btn { flex: 1 1 80px; min-height: 42px; }
+  .atalhos .btn { flex: 1 1 80px; min-height: 44px; min-width: 44px; }
   .link-box { display: grid; gap: 10px; }
   .link-box input, .link-box textarea { font-size: 14px; }
   .link-box textarea { min-height: 128px; }
@@ -232,7 +232,7 @@
   .gn-cab .qt { font-size: 14px; color: var(--suave); white-space: nowrap; }
   .gn-cab .qt b { color: var(--texto); }
   .chips-nomes { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip-nome { min-height: 34px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--linha); background: #fff; font-size: 13.5px; font-weight: 650; color: var(--texto); }
+  .chip-nome { min-height: 40px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--linha); background: #fff; font-size: 13.5px; font-weight: 650; color: var(--texto); }
   .chip-nome.feito { background: var(--verde-fundo); border-color: var(--verde); color: var(--verde-escuro); }
   .chip-nome.parcial { border-color: var(--ouro); background: var(--trilho); }
   .chip-nome:disabled { opacity: 1; cursor: default; }
@@ -241,8 +241,8 @@
   .cor-item .nome { overflow-wrap: anywhere; font-weight: 650; line-height: 1.25; }
   .cor-item .qt { font-size: 14px; color: var(--suave); white-space: nowrap; }
   .cor-item .qt b { color: var(--texto); }
-  .cor-item .botoes { display: flex; gap: 6px; }
-  .cor-item .botoes .btn { min-height: 38px; padding: 0 10px; font-size: 14px; }
+  .cor-item .botoes { display: flex; gap: 8px; }
+  .cor-item .botoes .btn { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 14px; }
   .cor-item.feita .nome { color: var(--suave); text-decoration: line-through; text-decoration-color: rgb(0 0 0 / .25); }
   .cor-item .feito { color: var(--verde-escuro); font-weight: 800; font-size: 14px; white-space: nowrap; }
   .cor-item .mini-barra { grid-column: 2 / -1; height: 5px; margin-top: -4px; border-radius: 999px; background: var(--trilho); overflow: hidden; }
@@ -267,10 +267,10 @@
     .g-cor .passo { grid-column: 1 / -1; grid-template-columns: 44px 1fr 44px auto; }
   }
   /* Assinatura */
-  .faixa-plano { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 12px; padding: 12px 14px; border-radius: 14px; background: var(--alerta-bg); color: var(--alerta); font-weight: 650; font-size: 14.5px; }
+  .faixa-plano { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 8px; padding: 6px 8px 6px 12px; border-radius: 12px; background: var(--alerta-bg); color: var(--alerta); font-weight: 650; font-size: 13.5px; line-height: 1.3; }
   .faixa-plano.ruim { background: var(--perigo-bg); color: var(--perigo); }
   .faixa-plano.info { background: var(--trilho); color: var(--texto); }
-  .faixa-plano .btn { min-height: 40px; }
+  .faixa-plano .btn { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
   .plano-caixa { display: grid; gap: 10px; text-align: left; margin-top: 6px; }
   .plano-caixa .btn { width: 100%; min-height: 52px; font-size: 16px; }
   .plano-status { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--fundo); font-size: 14.5px; }
@@ -285,6 +285,10 @@
   .estudio-cartao .plano b { color: var(--texto); }
   .aviso button { margin-left: 10px; border: 0; border-radius: 8px; padding: 5px 10px; background: rgb(255 255 255 / .2); color: #fff; font-weight: 700; }
   @media (max-width: 720px) {
+    .aviso { bottom: auto; top: calc(10px + env(safe-area-inset-top)); transform: translate(-50%, -200%); padding: 8px 12px; font-size: 13.5px; line-height: 1.3; width: max-content; display: flex; align-items: center; }
+    .aviso.on { transform: translate(-50%, 0); }
+    .aviso span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .aviso button { padding: 6px 10px; min-height: 36px; }
     .resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .grade { grid-template-columns: 1fr; }
     .chapas .grade3 { grid-template-columns: 1fr 1fr; }
@@ -993,7 +997,7 @@
         el('b', { text: String(principais().filter(x.teste).length) }), el('span', { text: x.nome }))),
       el('button', { type: 'button', class: 'analise', id: 'btnAnalise', onclick: abrirAnalise }, el('b', {}, svg('i-grafico')), el('span', { text: 'Análise' })));
     const busca = el('label', { class: 'busca' }, el('span', { class: 'sr', text: 'Buscar' }), svg('i-busca'),
-      el('input', { type: 'search', placeholder: 'Buscar por nº do pedido, cliente ou título', value: vista.busca, oninput: e => { vista.busca = e.target.value; desenharLista(); } }));
+      el('input', { type: 'search', placeholder: 'Buscar pedido ou cliente', value: vista.busca, oninput: e => { vista.busca = e.target.value; desenharLista(); } }));
     app.replaceChildren(
       cabecalho(CT.logoEstudio(estudio(), 48), estudio().nome, 'Painel de pedidos'),
       faixaPlano() || '', dicaApp() || '', resumo, busca, el('div', { class: 'lista', id: 'lista' }),
@@ -1673,13 +1677,15 @@
     return el('a', { class: classe, href: a.checkout, target: '_blank', rel: 'noopener', text: texto });
   }
   // Faixa no topo do painel quando falta pouco para o acesso acabar.
+  // Na faixa (uma linha só) o botão só aparece quando há link de pagamento; sem link, a faixa fica só com o aviso.
+  const botaoFaixa = (a, t) => a && a.checkout ? botaoPagar(a, t) : null;
   function faixaPlano() {
     const a = plano();
     if (!a || a.isento || !a.tem_acesso || !a.acesso_ate) return null;
     const d = diasAte(a.acesso_ate);
-    if (a.status === 'teste') return el('div', { class: 'faixa-plano info' }, el('span', { text: `Teste grátis: ${d <= 1 ? 'termina hoje' : `faltam ${d} dias`}.` }), botaoPagar(a, 'Assinar'));
-    if (a.status === 'atrasada') return el('div', { class: 'faixa-plano ruim' }, el('span', { text: `Pagamento atrasado. Regularize até ${dataCurta(a.acesso_ate)}.` }), botaoPagar(a, 'Pagar agora'));
-    if (a.status === 'cancelada' && d <= 7) return el('div', { class: 'faixa-plano' }, el('span', { text: `Assinatura cancelada: acesso até ${dataCurta(a.acesso_ate)}.` }), botaoPagar(a, 'Assinar de novo'));
+    if (a.status === 'teste') return el('div', { class: 'faixa-plano info' }, el('span', { text: `Teste grátis: ${d <= 1 ? 'termina hoje' : `faltam ${d} dias`}.` }), botaoFaixa(a, 'Assinar'));
+    if (a.status === 'atrasada') return el('div', { class: 'faixa-plano ruim' }, el('span', { text: `Pagamento atrasado. Regularize até ${dataCurta(a.acesso_ate)}.` }), botaoFaixa(a, 'Pagar agora'));
+    if (a.status === 'cancelada' && d <= 7) return el('div', { class: 'faixa-plano' }, el('span', { text: `Assinatura cancelada: acesso até ${dataCurta(a.acesso_ate)}.` }), botaoFaixa(a, 'Assinar de novo'));
     return null;
   }
   // Painel bloqueado: só a tela para assinar (os pedidos ficam guardados e os links dos clientes continuam abrindo).
@@ -1741,7 +1747,7 @@
   // Dica no celular, até a pessoa instalar ou fechar.
   function dicaApp() {
     if (instalado() || ls.get('nexo.dicaApp') || !matchMedia('(pointer: coarse)').matches) return null;
-    const d = el('div', { class: 'dica-app', role: 'note' }, el('span', { text: '📲 Use a Nexo como app no seu celular.' }),
+    const d = el('div', { class: 'dica-app', role: 'note' }, el('span', { text: '📲 Use a Nexo como app.' }),
       el('button', { class: 'btn btn-cor', type: 'button', text: 'Instalar', onclick: instalarApp }),
       el('button', { class: 'icone-btn', type: 'button', 'aria-label': 'Fechar a dica', onclick: () => { ls.set('nexo.dicaApp', '1'); d.remove(); } }, svg('i-x')));
     return d;

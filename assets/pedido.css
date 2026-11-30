@@ -63,6 +63,8 @@
 .acomp .conta { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 14.5px; }
 .acomp .conta li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .acomp .conta li span { color: var(--suave); }
+.acomp .conta li .rot { min-width: 0; text-wrap: balance; }
+.acomp .conta li .rot small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--suave); opacity: .85; }
 .acomp .conta li b { white-space: nowrap; }
 .acomp .conta li.total { margin-top: 4px; padding-top: 8px; border-top: 1px dashed var(--linha); font-size: 16px; }
 .acomp .conta li.total span { color: var(--texto); font-weight: 700; }

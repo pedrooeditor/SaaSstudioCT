@@ -263,6 +263,10 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   // ✓ Pronto conclui todas as cores; Desfazer volta como estava
   await card.locator('button:has-text("✓ Pronto")').click();
   await esperar(tel, () => /Corações multicolor: marcado como pronto/.test(document.querySelector('#aviso').textContent));
+  await tel.waitForTimeout(400);
+  const av = await tel.evaluate(() => { const r = document.querySelector('#aviso').getBoundingClientRect(); const lh = parseFloat(getComputedStyle(document.querySelector('#aviso span')).lineHeight) || 18; return { top: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width), b: !!document.querySelector('#aviso button') }; });
+  await tel.screenshot({ path: OUT + 'ct18-aviso-topo.png' });
+  ok(av.top >= 0 && av.top <= 40 && av.h <= 72 && av.w <= 390 && av.b, 'celular: o aviso aparece no topo da tela (não cobre o cartão), em até 2 linhas e com o "Desfazer" (topo ' + av.top + ', altura ' + av.h + ')');
   await tel.click('#aviso button');
   await esperar(tel, () => /10 de 15/.test(([...document.querySelectorAll('.pedido')].find(x => /Corações multicolor/.test(x.textContent)) || {}).textContent || ''));
   ok(await card.locator('.cor-item.feita').count() === 3 && /1 de 6/.test(await card.locator('.cor-item', { hasText: 'Azul' }).textContent()), '"✓ Pronto" e depois "Desfazer": cada cor volta como estava');
@@ -336,8 +340,8 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   const linkChav = await tel.inputValue('#lUrl'); await tel.click('#dlgLink [data-fechar]');
   const [, cch] = await nova(true); await cch.goto(linkChav); await cch.waitForSelector('.grupo-pg');
   const conta = (await cch.textContent('.grupo-pg')).replace(/\s+/g, ' ');
-  ok(/5 × Rosa c\/ branco \(R\$ 15,00 cada\) ?R\$ 75,00/.test(conta) && /5 × Branco c\/ dourado/.test(conta) && /Total: 10 × Chaveiros Coração ?R\$ 150,00/.test(conta)
-    && /5 × Canetas · Rosa \(R\$ 15,00 cada\) ?R\$ 75,00/.test(conta) && /Total do pedido ?R\$ 225,00/.test(conta), 'cliente: 5 rosa c/ branco, 5 branco c/ dourado, total 10; 5 canetas rosa; total R$ 225: ' + conta);
+  ok(/5 × Rosa c\/ branco ?R\$ 15,00 cada ?R\$ 75,00/.test(conta) && /5 × Branco c\/ dourado/.test(conta) && /Total: 10 × Chaveiros Coração ?R\$ 150,00/.test(conta)
+    && /5 × Canetas · Rosa ?R\$ 15,00 cada ?R\$ 75,00/.test(conta) && /Total do pedido ?R\$ 225,00/.test(conta), 'cliente: 5 rosa c/ branco, 5 branco c/ dourado, total 10; 5 canetas rosa; total R$ 225: ' + conta);
   ok(!/Nalva|Letícia|Ivone/.test(await cch.textContent('#app')) && !(await cch.$('.bolinha')), 'cliente não vê os nomes nem as bolinhas de cor');
   await cch.screenshot({ path: OUT + 'ct16-cliente.png', fullPage: true });
   await tel.fill('.busca input', 'Verde · M'); await tel.waitForTimeout(200);
@@ -565,7 +569,7 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   ok(/Também no seu pedido/.test(ts) && /Medalhas/.test(ts) && /Pedido nº 1003/.test(ts) && /0 de 20 prontos/.test(ts) && !/R\$/.test(ts), 'cliente vê o subpedido pelo mesmo link, com o andamento (sem valor separado)');
   let gp = (await cz.textContent('.grupo-pg')).replace(/\s+/g, ' ');
   ok(/Você paga tudo de uma vez, quando o pedido completo ficar pronto/.test(gp) && /Total do pedido ?R\$ 220,00/.test(gp) && !(await cz.$('.pix')), 'com algo em produção: só a conta e o total (R$ 220), sem chave Pix: ' + gp);
-  ok(/10 × Troféus \(R\$ 15,00 cada\) ?R\$ 150,00/.test(gp) && /Frete ?R\$ 20,00/.test(gp) && /20 × Medalhas \(R\$ 2,50 cada\) ?R\$ 50,00/.test(gp), 'a conta mostra quantidade × preço de cada um');
+  ok(/10 × Troféus ?R\$ 15,00 cada ?R\$ 150,00/.test(gp) && /Frete ?R\$ 20,00/.test(gp) && /20 × Medalhas ?R\$ 2,50 cada ?R\$ 50,00/.test(gp), 'a conta mostra quantidade × preço de cada um');
   const urlAntes = cz.url();
   await cz.click('.mais-itens'); await cz.waitForTimeout(700);
   ok(cz.url() === urlAntes && await cz.evaluate(() => { const r = document.querySelector('#subpedidos').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), '"+ 1 item neste pedido" desce até o item (não volta para o começo do site)');
@@ -606,6 +610,11 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
 
   // ---------- Assinatura (Cakto) ----------
   ok(/Teste grátis: faltam 14 dias/.test(await ze.textContent('.faixa-plano')), 'estúdio em teste vê a faixa "Teste grátis: faltam 14 dias" (antes de configurar a Cakto, sem link de pagamento)');
+  await ze.evaluate(() => localStorage.removeItem('nexo.dicaApp')); await ze.reload(); await ze.waitForSelector('#lista');
+  const topo = await ze.evaluate(() => ({ lista: Math.round(document.querySelector('#lista').getBoundingClientRect().top + scrollY), dica: !!document.querySelector('.dica-app'), faixa: Math.round(document.querySelector('.faixa-plano').getBoundingClientRect().height), dicaH: Math.round(document.querySelector('.dica-app').getBoundingClientRect().height) }));
+  console.log('MEDIDA topo (antes: 492)', JSON.stringify(topo));
+  ok(topo.dica && topo.lista <= 430 && topo.faixa <= 56 && topo.dicaH <= 52, 'celular 390×844, em teste com a dica: faixa e dica em uma linha e o primeiro pedido começa em até 430 px do topo (medido: ' + topo.lista + ')');
+  ok(await ze.getAttribute('.busca input', 'placeholder') === 'Buscar pedido ou cliente', 'a busca diz "Buscar pedido ou cliente"');
   // Dono configura a cobrança
   await ped.reload(); await ped.waitForSelector('.resumo');
   await menu(ped, '#mPlataforma'); await ped.waitForSelector('#cobranca');
