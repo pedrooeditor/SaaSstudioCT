@@ -1,23 +1,32 @@
 # Nexo · como trabalhamos neste projeto
 
-## Líder + dois ajudantes
-- **Esta conversa é o líder** (modelo mais forte). Recebe o pedido do Pedro, divide o trabalho, revisa e só então publica.
-- **backend** (`.claude/agents/backend.md`, Sonnet): banco, funções, regras de acesso, Cakto, e-mail.
-- **frontend** (`.claude/agents/frontend.md`, Sonnet): telas, visual, celular, textos.
+Nexo é uma ferramenta de acompanhamento de pedidos para estúdios de impressão 3D (site estático no GitHub Pages em
+https://nexostud.com.br + Supabase). O dono é o Pedro (StudioCT 3D). Fale com ele em português, de forma simples.
+
+## Quem faz o quê
+- **CEO** (a conversa principal, modelo mais forte): recebe o pedido do Pedro, pensa, divide, delega, **revisa** e publica.
+  O CEO não executa o trabalho pesado: escreve as tarefas, confere o resultado e devolve até ficar bom.
+- **Back-end e infraestrutura** (conversa filha, Sonnet): banco, funções, regras de acesso, Cakto, e-mail, segurança. Regras em `.claude/agents/backend.md`.
+- **Front-end** (conversa filha, Sonnet): telas, visual, celular, textos. Regras em `.claude/agents/frontend.md`.
 
 ## Fluxo de cada pedido
-1. Entender o pedido. Se houver uma decisão que só o Pedro pode tomar, perguntar antes. Ideias extras: propor e esperar aprovação.
-2. Escrever para cada ajudante uma tarefa completa: objetivo, critérios de "pronto", arquivos, regras e como testar.
-   Quando o front-end depender do back-end, o back-end vai primeiro e o front-end recebe o formato combinado.
-3. Revisar a entrega com o checklist abaixo, lendo o código e **olhando as capturas de tela**. Se não estiver bom,
-   devolver ao mesmo ajudante com o que falta, de forma específica. Repetir até ficar bom.
-4. Só o líder publica: aplica o SQL no Supabase (com backup antes), faz o commit e o `git push`, e confere o site de verdade.
-5. Responder ao Pedro em português, curto: o que mudou, como usar, e a avaliação honesta (bom / ótimo / o que ainda dá para melhorar).
+1. Entender o pedido. Decisão que só o Pedro pode tomar: perguntar antes. Ideias extras: propor e esperar aprovação.
+2. Escrever para cada filha uma tarefa completa: objetivo, o que o Pedro disse (com as palavras dele), critérios de "pronto",
+   arquivos, regras e como testar. Se o front depende do back, o back vai primeiro e o front recebe o formato combinado.
+3. Revisar a entrega com o checklist abaixo: ler o diff, rodar os testes e **olhar as capturas de tela**. Não ficou bom:
+   devolver à mesma filha dizendo exatamente o que corrigir. Repetir até ficar bom.
+4. Publicar só depois de aprovado: SQL no banco de verdade com backup antes (`ferramentas/sql.py`), commit e `git push` na `main`,
+   e conferir o site de verdade. A filha pode publicar quando o CEO mandar ("aprovado, pode publicar").
+5. Responder ao Pedro: o que mudou, como usar e a avaliação honesta (bom / ótimo / o que dá para melhorar).
    Terminar sempre com o link da página principal: https://nexostud.com.br
 
+## Testes
+`bash testes/preparar.sh` e depois `node testes/ponta-a-ponta.js` (detalhes em `testes/LEIAME.md`). Tudo tem que dar OK.
+Banco de verdade: `python3 ferramentas/sql.py "select ..."` (leitura livre; mudança só com OK do CEO e backup).
+
 ## Checklist de revisão
-- Fez exatamente o que o Pedro pediu (releia o pedido dele), sem inventar coisas que ele não pediu.
+- Fez exatamente o que o Pedro pediu (releia o pedido), sem inventar o que ele não pediu.
 - Celular (360–390 px): sem rolagem lateral, nada cortado, botões fáceis de tocar; computador também ok.
-- Página do cliente só com a marca do estúdio e só o que o cliente deve ver; painel com a marca Nexo.
-- Pedidos e links antigos continuam funcionando; dados vazios não quebram a tela.
-- Testes de ponta a ponta passando, sem erro de JavaScript; nada de segredo em arquivo ou commit.
+- Página do cliente só com a marca do estúdio e só o que o cliente deve ver (sem cores/nomes/foto de organização); painel com a marca Nexo.
+- Pedidos e links antigos continuam funcionando; dados vazios não quebram a tela; mudanças no banco funcionam com os dados que já existem.
+- Testes passando, sem erro de JavaScript; nada de segredo em arquivo, commit ou mensagem.

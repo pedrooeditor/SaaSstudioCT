@@ -1,0 +1,8 @@
+{
+  "name": "nexo-testes",
+  "private": true,
+  "description": "Testes de ponta a ponta do Nexo (banco local + servidor falso + Playwright).",
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}
