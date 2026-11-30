@@ -76,6 +76,13 @@
   .toggle-subs .seta { width: 16px; color: var(--cor); font-size: 15px; }
   .toggle-subs .conta-subs { margin-left: auto; color: var(--suave); font-size: 13px; font-weight: 650; }
   .espera-subs { color: var(--suave); font-size: 13px; }
+  .total-grupo { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--trilho); }
+  .total-grupo div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .total-grupo div span { font-weight: 700; font-size: 14px; }
+  .total-grupo div b { font-size: 18px; }
+  .total-grupo small { color: var(--suave); font-size: 13px; }
+  .total-grupo small b { color: var(--texto); }
+  .total-grupo .ok { color: var(--verde-escuro); font-weight: 650; }
   .subs-lista { display: grid; gap: 10px; padding-left: 10px; border-left: 3px solid var(--linha); }
   .pedido.subpedido { background: var(--fundo); box-shadow: none; border: 1px solid var(--linha); padding: 12px; }
   .pedido-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
@@ -1015,6 +1022,22 @@
           el('button', { class: 'btn mais-acoes', type: 'button', text: '⋯', title: 'Mais opções', 'aria-label': `Mais opções do pedido nº ${p.numero}`, onclick: () => abrirAcoes(p) }))),
       blocoSubs(p));
   }
+  // Total do grupo (principal + subpedidos): quanto dá tudo, quanto já entrou e quanto falta.
+  function totalGrupo(p) {
+    const itens = grupo(p).filter(x => x.etapa !== 'cancelado').map(x => [x, pgDe(x)]).filter(([, g]) => g);
+    if (!itens.length) return null;
+    const R = CT.dinheiro;
+    let total = 0, recebido = 0, falta = 0;
+    for (const [x, g] of itens) {
+      total += g.geral;
+      recebido += pagamentosDe(x).reduce((t, y) => t + y.valor, 0);
+      if (!g.quitado) falta += g.aReceber;
+    }
+    return el('div', { class: 'total-grupo' },
+      el('div', {}, el('span', { text: 'Total com subpedidos' }), el('b', { text: R(total) })),
+      el('small', {}, recebido > 0 ? [el('span', { class: 'ok', text: `recebido ${R(recebido)}` }), ' · '] : null,
+        falta > 0 ? ['a receber ', el('b', { text: R(falta) })] : el('span', { class: 'ok', text: 'tudo pago ✓' })));
+  }
   // Pedido principal pronto, mas com subpedido ainda em produção: a entrega espera o grupo todo.
   const esperaSubs = p => filhosDe(p).some(f => !fimEtapa(f.etapa));
   // Subpedidos guardados dentro do pedido principal: a seta abre e fecha.
@@ -1028,7 +1051,7 @@
       el('b', { text: filhos.length === 1 ? '1 subpedido' : `${filhos.length} subpedidos` }),
       el('span', { class: 'conta-subs', text: `${prontos} de ${filhos.length} pronto${filhos.length === 1 ? '' : 's'}` }));
     const aviso_ = p.etapa === 'pronto' && esperaSubs(p) ? el('small', { class: 'espera-subs', text: 'Este item está pronto. A entrega fica liberada quando os subpedidos ficarem prontos.' }) : null;
-    return el('div', { class: 'subs' }, aviso_, botao, aberto ? el('div', { class: 'subs-lista' }, filhos.map(f => cartao(f))) : null);
+    return el('div', { class: 'subs' }, totalGrupo(p), aviso_, botao, aberto ? el('div', { class: 'subs-lista' }, filhos.map(f => cartao(f))) : null);
   }
   // Ação principal do cartão, conforme a fase do pedido: [texto, classe, ação].
   function acaoPrincipal(p) {
