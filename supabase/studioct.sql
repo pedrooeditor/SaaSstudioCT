@@ -1159,6 +1159,34 @@ revoke all on function public.ct_pedido_publico(text, text) from public;
 grant execute on function public.ct_pedido_publico(text, text) to anon, authenticated;
 
 -- =====================================================================
+-- Versão 10: data de cada pagamento, para a Análise do painel (quanto entrou em 7, 30 e 90 dias).
+-- O servidor marca sozinho quando o sinal e o pagamento são marcados como recebidos (e apaga se desfizer).
+-- =====================================================================
+alter table public.ct_pedidos add column if not exists sinal_pago_em timestamptz;
+alter table public.ct_pedidos add column if not exists quitado_em timestamptz;
+-- Pedidos que já estavam pagos: a melhor data que temos (o sinal libera a produção; o pagamento, a última atualização).
+alter table public.ct_pedidos disable trigger user;
+update public.ct_pedidos set sinal_pago_em = least(coalesce(inicio, criado_em), atualizado_em) where sinal_pago and sinal_pago_em is null;
+update public.ct_pedidos set quitado_em = atualizado_em where quitado and quitado_em is null;
+alter table public.ct_pedidos enable trigger user;
+
+create or replace function public.ct_datas_pagamento()
+returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then
+    new.sinal_pago_em := case when new.sinal_pago then now() end;
+    new.quitado_em := case when new.quitado then now() end;
+  else
+    new.sinal_pago_em := case when not new.sinal_pago then null when old.sinal_pago then old.sinal_pago_em else now() end;
+    new.quitado_em := case when not new.quitado then null when old.quitado then old.quitado_em else now() end;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists ct_datas_pagamento on public.ct_pedidos;
+create trigger ct_datas_pagamento before insert or update on public.ct_pedidos for each row execute function public.ct_datas_pagamento();
+
+-- =====================================================================
 -- ADMINISTRADORES: troque pelo seu e-mail (em minúsculas).
 -- =====================================================================
 insert into public.ct_admins (email) values ('psimoes2704@gmail.com') on conflict do nothing;

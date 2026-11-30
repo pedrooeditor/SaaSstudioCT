@@ -22,7 +22,20 @@
   .resumo button b { font: 700 26px/1.1 var(--serifa); }
   .resumo button span { color: var(--suave); font-size: 12.5px; font-weight: 650; }
   .resumo button.on { border-color: var(--cor); }
-  .resumo button.atraso b { color: var(--alerta); }
+  .resumo button.analise b { display: flex; align-items: center; height: 29px; color: var(--cor); }
+  .resumo button.analise svg { width: 27px; height: 27px; }
+  .periodos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--trilho); }
+  .periodos button { min-height: 42px; border: 0; border-radius: 10px; background: transparent; font-weight: 700; color: var(--suave); }
+  .periodos button[aria-pressed="true"] { background: var(--cartao); color: var(--texto); box-shadow: var(--sombra); }
+  .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi { display: grid; gap: 3px; align-content: start; min-width: 0; padding: 14px; border-radius: 16px; background: var(--fundo); border: 1px solid var(--linha); }
+  .kpi span { font: 500 11.5px var(--nexo-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
+  .kpi b { font: 700 clamp(18px, 5vw, 26px)/1.15 var(--nexo-fonte); letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .kpi small { color: var(--suave); font-size: 12.5px; line-height: 1.35; }
+  .kpi.recebido b { color: var(--verde-escuro); }
+  .kpi.a-receber b { color: var(--alerta); }
+  .nota-analise { margin: 0; color: var(--suave); font-size: 12.5px; }
+  .total-analise { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--verde-fundo); color: var(--verde-escuro); font-weight: 650; font-size: 14.5px; }
   .busca { position: relative; display: block; margin-bottom: 14px; }
   .busca input { width: 100%; min-height: 46px; padding: 0 14px 0 40px; border: 1px solid var(--linha); border-radius: 12px; background: var(--cartao); font-size: 16px; }
   .busca svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--suave); }
@@ -201,6 +214,7 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-grafico" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M12 16V6M17 16V9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-icone" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="14" fill="var(--ouro)"/><path d="M20 33l8 8 16-17" fill="none" stroke="var(--texto-btn)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
@@ -380,6 +394,16 @@
 </dialog>
 
 <!-- Sugestão -->
+<dialog id="dlgAnalise" aria-labelledby="tAnalise">
+  <div class="dlg-topo"><h2 id="tAnalise">Análise do estúdio</h2><button class="icone-btn" type="button" data-fechar aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-corpo">
+    <div class="periodos" id="anPeriodos" role="group" aria-label="Período"></div>
+    <div class="kpis" id="anKpis" aria-live="polite"></div>
+    <p class="total-analise" id="anTotal"></p>
+    <p class="nota-analise"><b>Faturado</b>: valor dos pedidos cadastrados no período (com frete). <b>Recebido</b>: sinais e pagamentos que você marcou como recebidos no período. <b>A receber</b>: o que ainda falta receber dos pedidos em aberto, hoje.</p>
+  </div>
+</dialog>
+
 <dialog id="dlgSugestao" aria-labelledby="tSug">
   <div class="dlg-topo"><h2 id="tSug">Dar sugestão</h2><button class="icone-btn" type="button" data-fechar aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="dlg-corpo">
@@ -678,19 +702,60 @@
     return novo;
   }
 
+  /* ---------- Análise: mini painel com os números do estúdio (7, 30 e 90 dias) ---------- */
+  let periodoAnalise = 30;
+  const qtdPedidos = k => k === 1 ? '1 pedido' : `${nf.format(k)} pedidos`;
+  // Cada pagamento com a sua data: o sinal (quando foi marcado) e o restante (quando o pedido foi marcado como pago).
+  function pagamentosDe(p) {
+    const g = pgDe(p); if (!g || p.etapa === 'cancelado') return [];
+    const lista = [];
+    if (g.sinalPago) lista.push({ quando: p.sinal_pago_em || p.inicio || p.criado_em, valor: g.sinal });
+    if (g.quitado) lista.push({ quando: p.quitado_em || p.atualizado_em, valor: g.geral - (g.sinalPago ? g.sinal : 0) });
+    return lista;
+  }
+  function numerosAnalise(dias) {
+    const desde = Date.now() - dias * 864e5, dentro = t => Boolean(t) && CT.data(t).getTime() >= desde;
+    const n = { recebido: 0, recebidoTotal: 0, aReceber: 0, nAReceber: 0, faturado: 0, nPedidos: 0, pagos: 0, nPagos: 0 };
+    for (const p of pedidos) {
+      if (p.etapa === 'cancelado') continue;
+      const g = pgDe(p);
+      if (dentro(p.criado_em)) { n.nPedidos++; if (g) n.faturado += g.geral; }
+      if (!g) continue;
+      for (const x of pagamentosDe(p)) { n.recebidoTotal += x.valor; if (dentro(x.quando)) n.recebido += x.valor; }
+      if (g.quitado) { if (dentro(p.quitado_em || p.atualizado_em)) { n.nPagos++; n.pagos += g.geral; } }
+      else { n.nAReceber++; n.aReceber += g.aReceber; }
+    }
+    return n;
+  }
+  function desenharAnalise() {
+    const n = numerosAnalise(periodoAnalise), R = CT.dinheiro, nos = `nos últimos ${periodoAnalise} dias`;
+    $('#anPeriodos').replaceChildren(...[7, 30, 90].map(d => el('button', { type: 'button', 'aria-pressed': String(d === periodoAnalise), text: `${d} dias`,
+      onclick: () => { periodoAnalise = d; desenharAnalise(); } })));
+    const kpi = (id, rotulo, valor, sub) => el('div', { class: 'kpi ' + id, 'data-kpi': id }, el('span', { text: rotulo }), el('b', { text: valor }), el('small', { text: sub }));
+    $('#anKpis').replaceChildren(
+      kpi('recebido', 'Recebido', R(n.recebido), nos),
+      kpi('a-receber', 'A receber', R(n.aReceber), n.nAReceber ? `${qtdPedidos(n.nAReceber)} em aberto, hoje` : 'nada em aberto'),
+      kpi('faturado', 'Faturado', R(n.faturado), `${qtdPedidos(n.nPedidos)} ${nos}`),
+      kpi('pagos', 'Pedidos pagos', R(n.pagos), `${qtdPedidos(n.nPagos)} ${nos}`));
+    $('#anTotal').textContent = `Desde o começo, você já recebeu ${R(n.recebidoTotal)}.`;
+  }
+  function abrirAnalise() { desenharAnalise(); abrir($('#dlgAnalise')); }
+
   /* ---------- lista ---------- */
+  // Entregue mas sem o pagamento marcado: continua em "Prontos" (aguardando pagamento) até você marcar que recebeu.
+  const faltaReceber = p => { const g = p.etapa === 'entregue' && pgDe(p); return Boolean(g && !g.quitado); };
   const FILTROS = [
     { id: 'andamento', nome: 'Em andamento', teste: p => !fimEtapa(p.etapa) },
-    { id: 'atrasados', nome: 'Atrasados', teste: atrasado },
-    { id: 'prontos', nome: 'Prontos', teste: p => p.etapa === 'pronto' },
-    { id: 'entregues', nome: 'Entregues', teste: p => p.etapa === 'entregue' || p.etapa === 'cancelado' }
+    { id: 'prontos', nome: 'Prontos', teste: p => p.etapa === 'pronto' || faltaReceber(p) },
+    { id: 'pagos', nome: 'Pagos', teste: p => (p.etapa === 'entregue' && !faltaReceber(p)) || p.etapa === 'cancelado' }
   ];
   function desenhar() {
     if (tela === 'plataforma') return desenharPlataforma();
     $('#btnNovo').hidden = false;
     const resumo = el('div', { class: 'resumo', role: 'group', 'aria-label': 'Filtrar pedidos' },
-      FILTROS.map(x => el('button', { type: 'button', class: (x.id === vista.filtro ? 'on ' : '') + (x.id === 'atrasados' && pedidos.some(atrasado) ? 'atraso' : ''), 'aria-pressed': String(x.id === vista.filtro), onclick: () => { vista.filtro = x.id; desenhar(); } },
-        el('b', { text: String(pedidos.filter(x.teste).length) }), el('span', { text: x.nome }))));
+      FILTROS.map(x => el('button', { type: 'button', class: x.id === vista.filtro ? 'on' : '', 'aria-pressed': String(x.id === vista.filtro), onclick: () => { vista.filtro = x.id; desenhar(); } },
+        el('b', { text: String(pedidos.filter(x.teste).length) }), el('span', { text: x.nome }))),
+      el('button', { type: 'button', class: 'analise', id: 'btnAnalise', onclick: abrirAnalise }, el('b', {}, svg('i-grafico')), el('span', { text: 'Análise' })));
     const busca = el('label', { class: 'busca' }, el('span', { class: 'sr', text: 'Buscar' }), svg('i-busca'),
       el('input', { type: 'search', placeholder: 'Buscar por nº do pedido, cliente ou título', value: vista.busca, oninput: e => { vista.busca = e.target.value; desenharLista(); } }));
     app.replaceChildren(
@@ -741,7 +806,7 @@
     const pc = porChapa(p);
     const emAndamento = !fimEtapa(p.etapa);
     const pg = pgDe(p), R = CT.dinheiro;
-    const semSinal = esperaSinal(p), devePagar = Boolean(pg && !pg.quitado && p.etapa === 'pronto');
+    const semSinal = esperaSinal(p), devePagar = Boolean(pg && !pg.quitado && (p.etapa === 'pronto' || p.etapa === 'entregue'));
     const selo = semSinal ? ['pausado', 'Aguardando sinal'] : devePagar ? ['pausado', 'Aguardando pagamento'] : [p.etapa, CT.nomeEtapa(p.etapa, p.envio)];
     const linhaPg = !pg ? null : el('div', { class: 'pg' }, el('b', { text: R(pg.geral) }), pg.frete > 0 ? ' com frete' : '',
       pg.quitado ? [' · ', el('span', { class: 'ok', text: 'pago ✓' })]
