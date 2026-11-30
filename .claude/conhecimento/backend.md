@@ -66,9 +66,13 @@ manda um link e o cliente acompanha a produção, o prazo e o pagamento (Pix do 
 - **Cakto**: produto "Montra 3D – Plano mensal" (id `026c6c42-bb99-40ea-827b-fa13a5cfbcfe`, checkout `https://pay.cakto.com.br/mrcmh5t`),
   a renomear para "Nexo – Plano mensal" quando o Pedro aprovar. Compra aprovada libera o e-mail (`ct_liberados` tipo compra) ou estende
   `acesso_ate`; reembolso/chargeback cortam. O checkout leva `?callback=<assinatura_token>` e `?email=&confirmEmail=`.
-- **E-mail**: hoje o Supabase manda os e-mails de confirmação (2 por hora, em inglês). Plano: Resend com o domínio `nexostud.com.br`
-  (domínio já criado no Resend, aguardando as 4 entradas de DNS do Pedro) + SMTP do Supabase + modelos em português.
-  Atenção: os modelos de e-mail valem também para o app Montra 3D (mesmo projeto Supabase).
+- **E-mail**: hoje o Supabase manda os e-mails de confirmação pelo servidor padrão (2 por hora, em inglês). Em preparo: Resend com o domínio
+  `nexostud.com.br` (id `885247f1-4e0e-41c1-a40e-36128000bdd9`; falta o Pedro colocar as 4 entradas de DNS no Registro.br) + SMTP do Supabase +
+  modelos em português em `supabase/emails/*.html` (1ª linha `<!-- assunto: ... -->`; capturas em `supabase/emails/capturas/`).
+  Comando: `python3 ferramentas/nexo-email.py estado|verificar|ativar` (não pode se chamar email.py: esconde o módulo `email` do Python).
+  `estado` mostra DNS + status no Resend (leitura); `verificar` pede nova verificação; `ativar` (só com OK do CEO e domínio "verified")
+  cria chave de envio e grava SMTP + modelos no Supabase Auth, guardando antes os campos antigos em `~/nexo-backups/<data>_auth/`. A chave nunca é impressa.
+  Atenção: os modelos valem também para o app Montra 3D (mesmo projeto Supabase): texto só de "conta Nexo".
 - **Supabase Auth**: Redirect URLs já incluem nexostud.com.br e studioct3d.com.br. O site_url é do Montra 3D: não troque.
 
 ## Motores (use em vez de refazer na mão)
