@@ -71,9 +71,13 @@
   .lancado { display: block; margin-top: 2px; color: var(--suave); font-size: 12.5px; }
   .tag-sub { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px; padding: 2px 9px; border-radius: 999px; background: var(--trilho); color: var(--texto); font-size: 12px; font-weight: 700; }
   /* Subpedido: logo abaixo do pedido principal, com recuo e uma linha ligando os dois. */
-  .pedido.subpedido { margin-left: 18px; position: relative; }
-  .pedido.subpedido::before { content: ""; position: absolute; left: -12px; top: -12px; bottom: 24px; width: 2px; border-radius: 2px; background: var(--linha); }
-  @media (max-width: 720px) { .pedido.subpedido { margin-left: 12px; } .pedido.subpedido::before { left: -8px; } }
+  .subs { display: grid; gap: 10px; border-top: 1px dashed var(--linha); padding-top: 10px; }
+  .toggle-subs { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--linha); border-radius: 12px; background: var(--fundo); text-align: left; cursor: pointer; }
+  .toggle-subs .seta { width: 16px; color: var(--cor); font-size: 15px; }
+  .toggle-subs .conta-subs { margin-left: auto; color: var(--suave); font-size: 13px; font-weight: 650; }
+  .espera-subs { color: var(--suave); font-size: 13px; }
+  .subs-lista { display: grid; gap: 10px; padding-left: 10px; border-left: 3px solid var(--linha); }
+  .pedido.subpedido { background: var(--fundo); box-shadow: none; border: 1px solid var(--linha); padding: 12px; }
   .pedido-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .pedido h3 { margin: 0; font: 700 18px/1.25 var(--serifa); }
   .pedido .sub { color: var(--suave); font-size: 13.5px; }
@@ -906,17 +910,28 @@
   /* ---------- lista ---------- */
   // Entregue mas sem o pagamento marcado: continua em "Prontos" (aguardando pagamento) até você marcar que recebeu.
   const faltaReceber = p => { const g = p.etapa === 'entregue' && pgDe(p); return Boolean(g && !g.quitado); };
+  // O pedido principal e os subpedidos andam juntos: o grupo fica em "Em andamento" enquanto qualquer item estiver
+  // em produção; vai para "Prontos" quando todos estiverem prontos; e para "Pagos" quando todos estiverem entregues e pagos.
+  const grupo = p => [p, ...filhosDe(p)];
+  function abaDoGrupo(p) {
+    const g = grupo(p);
+    if (g.some(x => !fimEtapa(x.etapa))) return 'andamento';
+    if (g.every(x => x.etapa === 'cancelado' || (x.etapa === 'entregue' && !faltaReceber(x)))) return 'pagos';
+    return 'prontos';
+  }
+  const principais = () => pedidos.filter(p => !paiDe(p));
   const FILTROS = [
-    { id: 'andamento', nome: 'Em andamento', teste: p => !fimEtapa(p.etapa) },
-    { id: 'prontos', nome: 'Prontos', teste: p => p.etapa === 'pronto' || faltaReceber(p) },
-    { id: 'pagos', nome: 'Pagos', teste: p => (p.etapa === 'entregue' && !faltaReceber(p)) || p.etapa === 'cancelado' }
+    { id: 'andamento', nome: 'Em andamento', teste: p => abaDoGrupo(p) === 'andamento' },
+    { id: 'prontos', nome: 'Prontos', teste: p => abaDoGrupo(p) === 'prontos' },
+    { id: 'pagos', nome: 'Pagos', teste: p => abaDoGrupo(p) === 'pagos' }
   ];
+  const subsAbertos = new Set();   // pedidos principais com os subpedidos abertos
   function desenhar() {
     if (tela === 'plataforma') return desenharPlataforma();
     $('#btnNovo').hidden = false;
     const resumo = el('div', { class: 'resumo', role: 'group', 'aria-label': 'Filtrar pedidos' },
       FILTROS.map(x => el('button', { type: 'button', class: x.id === vista.filtro ? 'on' : '', 'aria-pressed': String(x.id === vista.filtro), onclick: () => { vista.filtro = x.id; desenhar(); } },
-        el('b', { text: String(pedidos.filter(x.teste).length) }), el('span', { text: x.nome }))),
+        el('b', { text: String(principais().filter(x.teste).length) }), el('span', { text: x.nome }))),
       el('button', { type: 'button', class: 'analise', id: 'btnAnalise', onclick: abrirAnalise }, el('b', {}, svg('i-grafico')), el('span', { text: 'Análise' })));
     const busca = el('label', { class: 'busca' }, el('span', { class: 'sr', text: 'Buscar' }), svg('i-busca'),
       el('input', { type: 'search', placeholder: 'Buscar por nº do pedido, cliente ou título', value: vista.busca, oninput: e => { vista.busca = e.target.value; desenharLista(); } }));
@@ -937,11 +952,15 @@
     // Com busca, procura em todos os pedidos (não só na aba aberta): o número do pedido leva direto a ele.
     const num = q.replace(/^(n[ºo°.]*|#|pedido)\s*/g, '').replace(/^(n[ºo°.]*|#)\s*/, '');
     const soNumero = /^\d+$/.test(num), fone = q.replace(/\D/g, '');
-    let visiveis = pedidos.filter(f.teste);
+    let visiveis = principais().filter(f.teste);
     if (q) {
-      const exatos = soNumero ? pedidos.filter(p => String(p.numero) === num) : [];
-      visiveis = exatos.length ? exatos : pedidos.filter(p => (soNumero && String(p.numero).includes(num))
-        || [p.titulo, p.cliente, p.tipo, ...(p.cores || []).map(c => rotuloCor(c))].join(' ').toLowerCase().includes(q) || (fone.length >= 8 && String(p.telefone || '').includes(fone)));
+      // Com busca, o grupo aparece se o principal ou algum subpedido combinar (e o subpedido encontrado já vem aberto).
+      const combina = p => soNumero ? String(p.numero) === num : false;
+      const parecido = p => (soNumero && String(p.numero).includes(num))
+        || [p.titulo, p.cliente, p.tipo, ...(p.cores || []).map(c => rotuloCor(c))].join(' ').toLowerCase().includes(q) || (fone.length >= 8 && String(p.telefone || '').includes(fone));
+      const teste = principais().some(p => grupo(p).some(combina)) ? combina : parecido;
+      visiveis = principais().filter(p => grupo(p).some(teste));
+      visiveis.forEach(p => { if (filhosDe(p).some(teste)) subsAbertos.add(p.id); });
     }
     const lista = $('#lista');
     if (!lista) return;
@@ -951,14 +970,7 @@
         q ? 'Confira o número do pedido ou o nome do cliente.' : pedidos.length ? 'Troque o filtro.' : 'Toque em "Novo pedido" para cadastrar o primeiro.'));
       return;
     }
-    // Subpedido aparece logo abaixo do pedido principal (quando os dois estão na lista); sozinho, mostra de quem é.
-    const ids = new Set(visiveis.map(p => p.id)), cartoes = [];
-    for (const p of visiveis) {
-      if (p.pai_id && ids.has(p.pai_id)) continue;
-      cartoes.push(cartao(p));
-      for (const f of filhosDe(p)) if (ids.has(f.id)) cartoes.push(cartao(f));
-    }
-    lista.replaceChildren(...cartoes);
+    lista.replaceChildren(...visiveis.map(p => cartao(p)));
   }
   function linhaChapa(p) {
     const pc = porChapa(p);
@@ -986,9 +998,8 @@
       el('div', { class: 'pedido-topo' + (p.foto_mini ? ' com-foto' : '') },
         p.foto_mini ? el('button', { class: 'foto-pedido', type: 'button', 'aria-label': `Ver a foto do pedido ${p.titulo} em tela cheia`, title: 'Ver em tela cheia', onclick: () => verFoto(p) }, el('img', { src: p.foto_mini, alt: '' })) : null,
         el('div', {},
-          paiDe(p) ? el('span', { class: 'tag-sub', text: `↳ Subpedido do nº ${paiDe(p).numero}` }) : null,
           el('h3', { text: p.titulo }), el('div', { class: 'sub' }, el('b', { class: 'num', text: `nº ${p.numero}` }), ' · ' + [p.cliente, p.tipo, envio.nome].filter(Boolean).join(' · ')),
-          el('small', { class: 'lancado', text: `Lançado em ${dataLancamento(p.criado_em)}` + (filhosDe(p).length ? ` · ${filhosDe(p).length === 1 ? '1 subpedido' : filhosDe(p).length + ' subpedidos'}` : '') })),
+          el('small', { class: 'lancado', text: `Lançado em ${dataLancamento(p.criado_em)}` })),
         el('span', { class: 'selo selo-' + selo[0] }, el('i'), selo[1])),
       el('div', { class: 'barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(p.quantidade), 'aria-valuenow': String(p.feitos), 'aria-label': `${pct}% pronto` }, el('span', { style: `width:${pct}%` })),
       el('div', { class: 'meta' },
@@ -1001,7 +1012,23 @@
         emAndamento && !pc && !temCores(p) ? el('button', { class: 'btn', type: 'button', text: '+10', 'aria-label': 'Mais dez prontos', onclick: () => somar(p, 10) }) : null,
         el('div', { class: 'linha-principal' },
           principal ? el('button', { class: `btn ${principal[1]} grande`, type: 'button', text: principal[0], onclick: principal[2] }) : null,
-          el('button', { class: 'btn mais-acoes', type: 'button', text: '⋯', title: 'Mais opções', 'aria-label': `Mais opções do pedido nº ${p.numero}`, onclick: () => abrirAcoes(p) }))));
+          el('button', { class: 'btn mais-acoes', type: 'button', text: '⋯', title: 'Mais opções', 'aria-label': `Mais opções do pedido nº ${p.numero}`, onclick: () => abrirAcoes(p) }))),
+      blocoSubs(p));
+  }
+  // Pedido principal pronto, mas com subpedido ainda em produção: a entrega espera o grupo todo.
+  const esperaSubs = p => filhosDe(p).some(f => !fimEtapa(f.etapa));
+  // Subpedidos guardados dentro do pedido principal: a seta abre e fecha.
+  function blocoSubs(p) {
+    const filhos = filhosDe(p);
+    if (!filhos.length) return null;
+    const aberto = subsAbertos.has(p.id), prontos = filhos.filter(f => fimEtapa(f.etapa)).length;
+    const botao = el('button', { class: 'toggle-subs', type: 'button', 'aria-expanded': String(aberto),
+      onclick: () => { if (subsAbertos.has(p.id)) subsAbertos.delete(p.id); else subsAbertos.add(p.id); desenharLista(); } },
+      el('span', { class: 'seta', 'aria-hidden': 'true', text: aberto ? '▾' : '▸' }),
+      el('b', { text: filhos.length === 1 ? '1 subpedido' : `${filhos.length} subpedidos` }),
+      el('span', { class: 'conta-subs', text: `${prontos} de ${filhos.length} pronto${filhos.length === 1 ? '' : 's'}` }));
+    const aviso_ = p.etapa === 'pronto' && esperaSubs(p) ? el('small', { class: 'espera-subs', text: 'Este item está pronto. A entrega fica liberada quando os subpedidos ficarem prontos.' }) : null;
+    return el('div', { class: 'subs' }, aviso_, botao, aberto ? el('div', { class: 'subs-lista' }, filhos.map(f => cartao(f))) : null);
   }
   // Ação principal do cartão, conforme a fase do pedido: [texto, classe, ação].
   function acaoPrincipal(p) {
@@ -1009,7 +1036,7 @@
     if (pg && pg.temSinal && !pg.sinalPago && !pg.quitado && emAndamento) return [`✓ Sinal recebido (${R(pg.sinal)})`, 'btn-verde', () => receberSinal(p)];
     if (emAndamento) return ['✓ Pronto', 'btn-cor', () => marcarPronto(p)];
     if (pg && !pg.quitado && (p.etapa === 'pronto' || p.etapa === 'entregue')) return [`✓ Pagamento recebido (${R(pg.aReceber)})`, 'btn-verde', () => receberPagamento(p)];
-    if (p.etapa === 'pronto') return [`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, 'btn-cor', () => marcarEntregue(p)];
+    if (p.etapa === 'pronto' && !esperaSubs(p)) return [`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, 'btn-cor', () => marcarEntregue(p)];
     return null;
   }
   async function separarSubpedido(p) {
@@ -1032,7 +1059,7 @@
       !p.pai_id ? item('➕ Adicionar subpedido (mesmo cliente)', () => abrirPedido(null, p)) : null,
       paiDe(p) ? item(`↩ Separar do pedido nº ${paiDe(p).numero}`, () => separarSubpedido(p)) : null,
       emAndamento && principal && principal[0] !== '✓ Pronto' ? item('✓ Marcar como pronto', () => marcarPronto(p)) : null,
-      p.etapa === 'pronto' && principal && !/Marcar como/.test(principal[0]) ? item(`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, () => marcarEntregue(p)) : null
+      p.etapa === 'pronto' && !esperaSubs(p) && principal && !/Marcar como/.test(principal[0]) ? item(`✓ Marcar como ${envioDe(p).final.toLowerCase()}`, () => marcarEntregue(p)) : null
     ].filter(Boolean));
     abrir(d);
   }
@@ -1326,7 +1353,7 @@
       valor: pgF.valor, frete: temValor ? pgF.frete : null, sinal_pct: temValor ? pgF.sinal : null,
       sinal_pago: sinalPago, quitado: temValor && Boolean(editando) && $('#pQuitado').checked
     };
-    if (!editando && subDe) campos.pai_id = subDe.id;
+    if (!editando && subDe) { campos.pai_id = subDe.id; subsAbertos.add(subDe.id); }   // abre a lista para mostrar o novo subpedido
     // Marcou o sinal como recebido num pedido que esperava na fila: a produção começa agora.
     if (editando && !editando.sinal_pago && sinalPago && campos.etapa === 'fila') { campos.etapa = 'producao'; campos.inicio = new Date().toISOString(); }
     if (atend) ls.set(ATEND_KEY, atend);
