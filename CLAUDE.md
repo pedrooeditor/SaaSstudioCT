@@ -20,6 +20,12 @@ https://nexostud.com.br + Supabase). O dono é o Pedro (StudioCT 3D). Fale com e
 5. Responder ao Pedro: o que mudou, como usar e a avaliação honesta (bom / ótimo / o que dá para melhorar).
    Terminar sempre com o link da página principal: https://nexostud.com.br
 
+## Manuais e motores
+- Manuais por área (o que as filhas leem primeiro): `.claude/conhecimento/backend.md` e `.claude/conhecimento/frontend.md`.
+  Quando algo novo for aprendido ou mudar no projeto, o CEO atualiza o manual da área (é assim que as filhas "aprendem").
+- Motores em `ferramentas/`: `sql.py` (consulta), `backup.py`, `aplicar-banco.sh` (backup + aplica o SQL + confere permissões),
+  `publicar.sh` (commit + push + espera + confere), `conferir-site.js` (site de verdade), `capturas.js` (capturas do site de teste).
+
 ## Testes
 `bash testes/preparar.sh` e depois `node testes/ponta-a-ponta.js` (detalhes em `testes/LEIAME.md`). Tudo tem que dar OK.
 Banco de verdade: `python3 ferramentas/sql.py "select ..."` (leitura livre; mudança só com OK do CEO e backup).
