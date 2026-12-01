@@ -724,7 +724,7 @@ create or replace function public.ct_srv_cakto_pendentes(p_estudio uuid, p_email
 returns void language plpgsql security definer set search_path = public, extensions as $$
 declare ev record;
 begin
-  for ev in select * from ct_cakto_eventos where estudio_id is null and email = lower(btrim(p_email)) order by recebido_em loop
+  for ev in select * from ct_cakto_eventos where estudio_id is null and email = lower(btrim(p_email)) and resultado like 'pendente%' order by recebido_em loop
     update ct_cakto_eventos set estudio_id = p_estudio, resultado = 'aplicado depois: ' || ct_srv_cakto_aplicar(p_estudio, ev.evento, ev.dados) where id = ev.id;
   end loop;
 end;
@@ -861,7 +861,7 @@ returns boolean language sql stable security definer set search_path = public, e
   select exists (select 1 from ct_liberados where email = lower(btrim(p_email)))
     or exists (select 1 from ct_membros where email = lower(btrim(p_email)))
     or exists (select 1 from ct_admins where email = lower(btrim(p_email)))
-    or exists (select 1 from ct_cakto_eventos where email = lower(btrim(p_email)) and estudio_id is null
+    or exists (select 1 from ct_cakto_eventos where email = lower(btrim(p_email)) and estudio_id is null and resultado not like 'ignorado%'
                and evento in ('purchase_approved', 'subscription_created', 'subscription_renewed'));
 $$;
 
@@ -878,40 +878,7 @@ returns text language sql stable security definer set search_path = public, exte
 $$;
 
 -- Compra aprovada de quem ainda não tem conta: o e-mail fica liberado para o cadastro.
-create or replace function public.ct_srv_cakto_receber(p_evento text, p_dados jsonb)
-returns json language plpgsql security definer set search_path = public, extensions as $$
-declare
-  v_email text := lower(btrim(coalesce(p_dados #>> '{customer,email}', '')));
-  v_cb text := coalesce(p_dados ->> 'callback', '');
-  v_sub text := coalesce(p_dados #>> '{subscription,id}', '');
-  v_pedido text := coalesce(p_dados ->> 'id', '');
-  v_estudio uuid; v_id bigint; v_res text;
-begin
-  if p_evento is null or p_evento = '' then return json_build_object('ok', false, 'motivo', 'sem evento'); end if;
-  if v_pedido <> '' and exists (select 1 from ct_cakto_eventos where evento = p_evento and pedido_id = v_pedido) then
-    return json_build_object('ok', true, 'repetido', true);
-  end if;
-  if v_cb <> '' then select id into v_estudio from ct_estudios where assinatura_token = v_cb; end if;
-  if v_estudio is null and v_sub <> '' then select id into v_estudio from ct_estudios where cakto_assinatura = v_sub limit 1; end if;
-  if v_estudio is null and v_email <> '' then select estudio_id into v_estudio from ct_membros where email = v_email; end if;
-
-  insert into ct_cakto_eventos (evento, pedido_id, email, assinatura_id, callback, estudio_id, dados)
-  values (p_evento, v_pedido, v_email, v_sub, v_cb, v_estudio, p_dados - 'secret')
-  on conflict do nothing returning id into v_id;
-  if v_id is null then return json_build_object('ok', true, 'repetido', true); end if;
-
-  if v_estudio is null then
-    if p_evento in ('purchase_approved', 'subscription_created', 'subscription_renewed') and v_email ~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
-      insert into ct_liberados (email, tipo, nota) values (v_email, 'compra', 'compra na Cakto') on conflict (email) do nothing;
-    end if;
-    update ct_cakto_eventos set resultado = 'pendente: o e-mail pode criar a conta' where id = v_id;
-    return json_build_object('ok', true, 'pendente', true);
-  end if;
-  v_res := ct_srv_cakto_aplicar(v_estudio, p_evento, p_dados);
-  update ct_cakto_eventos set resultado = v_res where id = v_id;
-  return json_build_object('ok', true, 'resultado', v_res);
-end;
-$$;
+-- (ct_srv_cakto_receber: veja a Versão 16 — webhook em duas etapas, guardar e processar)
 
 -- Conta nova cria o próprio estúdio: só se o e-mail comprou ou foi liberado.
 -- Na primeira vez a pessoa já manda o nome, a cor e (se quiser) a logo do estúdio; depois troca em Configurações.
@@ -1253,6 +1220,91 @@ end $$;
 create index if not exists ct_cakto_eventos_estudio on public.ct_cakto_eventos (estudio_id);
 create index if not exists ct_sugestoes_estudio on public.ct_sugestoes (estudio_id);
 -- (O laço de permissões no fim do arquivo também fecha as funções de gatilho: ninguém precisa chamá-las por RPC.)
+
+-- =====================================================================
+-- Versão 16 — webhook da Cakto: só o produto do Nexo e evento guardado antes de processar
+-- =====================================================================
+-- Id do produto do Nexo na Cakto: compra de outro produto da mesma conta não libera acesso (fica registrada como "ignorado").
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'ct_plataforma' and column_name = 'cakto_produto') then
+    alter table public.ct_plataforma add column cakto_produto text not null default '' check (char_length(cakto_produto) <= 60);
+    update public.ct_plataforma set cakto_produto = '026c6c42-bb99-40ea-827b-fa13a5cfbcfe' where id = 1;
+  end if;
+end $$;
+
+-- Etapa 1: guarda o aviso como chegou (resultado "recebido"), ou "ignorado: outro produto". Repetido não duplica.
+create or replace function public.ct_srv_cakto_guardar(p_evento text, p_dados jsonb)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_pedido text := coalesce(p_dados ->> 'id', '');
+  v_prod text := coalesce(p_dados #>> '{product,id}', '');
+  v_cfg text; v_id bigint; v_res text;
+begin
+  if coalesce(p_evento, '') = '' then return json_build_object('ok', false, 'motivo', 'sem evento'); end if;
+  select cakto_produto into v_cfg from ct_plataforma where id = 1;
+  insert into ct_cakto_eventos (evento, pedido_id, email, assinatura_id, callback, dados, resultado)
+  values (p_evento, v_pedido, lower(btrim(coalesce(p_dados #>> '{customer,email}', ''))), coalesce(p_dados #>> '{subscription,id}', ''),
+          coalesce(p_dados ->> 'callback', ''), p_dados - 'secret',
+          case when coalesce(v_cfg, '') <> '' and v_prod <> v_cfg then 'ignorado: outro produto' else 'recebido' end)
+  on conflict do nothing returning id, resultado into v_id, v_res;
+  if v_id is null then
+    select id, resultado into v_id, v_res from ct_cakto_eventos where evento = p_evento and pedido_id = v_pedido and pedido_id <> '' limit 1;
+    return json_build_object('ok', true, 'id', v_id, 'repetido', true, 'processar', v_res = 'recebido');
+  end if;
+  return json_build_object('ok', true, 'id', v_id, 'repetido', false, 'processar', v_res = 'recebido');
+end;
+$$;
+
+-- Etapa 2: aplica um aviso "recebido" (acha o estúdio, libera ou corta o acesso). Se falhar, o aviso continua "recebido" e é tentado de novo.
+create or replace function public.ct_srv_cakto_processar(p_id bigint)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare ev ct_cakto_eventos; v_estudio uuid; v_res text;
+begin
+  select * into ev from ct_cakto_eventos where id = p_id and resultado = 'recebido' for update skip locked;
+  if not found then return json_build_object('ok', true, 'ja_processado', true); end if;
+  if ev.callback <> '' then select id into v_estudio from ct_estudios where assinatura_token = ev.callback; end if;
+  if v_estudio is null and ev.assinatura_id <> '' then select id into v_estudio from ct_estudios where cakto_assinatura = ev.assinatura_id limit 1; end if;
+  if v_estudio is null and ev.email <> '' then select estudio_id into v_estudio from ct_membros where email = ev.email; end if;
+  if v_estudio is null then
+    if ev.evento in ('purchase_approved', 'subscription_created', 'subscription_renewed') and ev.email ~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
+      insert into ct_liberados (email, tipo, nota) values (ev.email, 'compra', 'compra na Cakto') on conflict (email) do nothing;
+    end if;
+    update ct_cakto_eventos set resultado = 'pendente: o e-mail pode criar a conta' where id = ev.id;
+    return json_build_object('ok', true, 'pendente', true);
+  end if;
+  v_res := ct_srv_cakto_aplicar(v_estudio, ev.evento, ev.dados);
+  update ct_cakto_eventos set estudio_id = v_estudio, resultado = v_res where id = ev.id;
+  return json_build_object('ok', true, 'resultado', v_res);
+end;
+$$;
+
+-- Tenta de novo os avisos que ficaram "recebido" (processamento que falhou antes). Devolve quantos aplicou.
+create or replace function public.ct_srv_cakto_reprocessar()
+returns int language plpgsql security definer set search_path = public, extensions as $$
+declare r record; n int := 0;
+begin
+  for r in select id from ct_cakto_eventos where resultado = 'recebido' order by recebido_em limit 50 loop
+    begin
+      perform ct_srv_cakto_processar(r.id); n := n + 1;
+    exception when others then null;
+    end;
+  end loop;
+  return n;
+end;
+$$;
+
+-- Atalho (guardar + processar numa chamada só), usado pelos testes e para aplicar um aviso na mão.
+create or replace function public.ct_srv_cakto_receber(p_evento text, p_dados jsonb)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare g json; r json;
+begin
+  g := ct_srv_cakto_guardar(p_evento, p_dados);
+  if not coalesce((g ->> 'ok')::boolean, false) then return g; end if;
+  if (g ->> 'processar')::boolean then r := ct_srv_cakto_processar((g ->> 'id')::bigint); return r; end if;
+  return g;
+end;
+$$;
 
 -- =====================================================================
 -- ADMINISTRADORES: troque pelo seu e-mail (em minúsculas).
