@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-J+LV/xvlso5AS72WtovrwTRbLChy249JXesMMuLqpBY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://rdpraovrcfiiryklybiy.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Acompanhe seu pedido</title>
 <meta name="robots" content="noindex">
@@ -9,7 +11,7 @@
 <!-- Página do pedido que o cliente vê. O GitHub Pages serve este arquivo para endereços que não existem como arquivo:
      o link curto /apelido-do-estudio/1027-k7p2x e o link antigo /p/CODIGO.
      A tela em si fica em assets/pedido.js e assets/pedido.css, que a página inicial também usa na demonstração. -->
-<script>(function () { var m = location.pathname.match(/^(.*?\/)(?:p\/[^\/]+|[a-z0-9-]{3,30}\/\d{1,9}-[a-z0-9]{5})\/?$/i); if (m) document.write('<base href="' + m[1].replace(/"/g, '') + '">'); })();</script>
+<script>(function () { var m = location.pathname.match(/^(.*?\/)(?:p\/[^\/]+|[a-z0-9-]{3,30}\/\d{1,9}-[a-z0-9]{5})\/?$/i); if (m) document.write('<base href="' + m[1].replace(/[^A-Za-z0-9\/._~%-]/g, '') + '">'); })();</script>
 <link rel="icon" type="image/svg+xml" href="assets/icone.svg">
 <link rel="stylesheet" href="assets/estilo.css?v=8">
 <link rel="stylesheet" href="assets/pedido.css?v=16">
@@ -28,63 +30,6 @@
 <script src="config.js?v=8"></script>
 <script src="assets/comum.js?v=10"></script>
 <script src="assets/pedido.js?v=16"></script>
-<script>
-(() => {
-  'use strict';
-  const { el } = CT;
-  const app = document.getElementById('app');
-  // Link curto: /apelido/1027-k7p2x. Link antigo: /p/CODIGO (ou /?p=CODIGO).
-  const antigo = location.pathname.match(/\/p\/([^/]+)\/?$/);
-  const novo = !antigo && location.pathname.match(/\/([a-z0-9-]{3,30})\/(\d{1,9})-([a-z0-9]{5})\/?$/i);
-  const codigo = novo ? `${novo[1]}/${novo[2]}-${novo[3]}`.toLowerCase()
-    : decodeURIComponent((antigo && antigo[1]) || new URLSearchParams(location.search).get('p') || '').trim();
-  let ultimo = null, diferencaRelogio = 0;
-  let estudio = null, logoGuardada = { md5: null, logo: '' };
-
-  function semPedido(titulo, texto, comInicio) {
-    document.title = estudio ? `${titulo} | ${estudio.nome}` : titulo;
-    app.classList.remove('concluido');
-    app.replaceChildren(
-      el('header', { class: 'topo' }, estudio ? CT.logoEstudio(estudio, 104) : null, el('small', { text: 'Acompanhamento do pedido' })),
-      el('div', { class: 'cartao vazio' }, el('h1', { text: titulo }), el('p', { text: texto }),
-        comInicio ? el('a', { class: 'inicio-link', href: './', text: 'Ir para a página inicial' }) : null));
-  }
-
-  function desenhar(p) {
-    ultimo = p;
-    if (!estudio || JSON.stringify(estudio) !== JSON.stringify(p.estudio)) {
-      estudio = p.estudio || { nome: '' };
-      CT.aplicarCor(estudio.cor); CT.iconeAba(estudio);
-    }
-    document.title = `${p.titulo} | ${estudio.nome}`;
-    CT.telaPedido(app, p, { agora: Date.now() + diferencaRelogio });
-  }
-
-  async function carregar(primeira) {
-    if (!CT.configurado) return semPedido('Página em configuração', 'Estamos configurando o acompanhamento.');
-    if (!novo && codigo.length < 12) return semPedido(codigo ? 'Link incompleto' : 'Página não encontrada',
-      codigo ? 'Confira se você abriu o link inteiro que enviamos.' : 'Este endereço não existe. Se você recebeu um link de pedido, abra o link inteiro.', true);
-    try {
-      const corpo = { p_codigo: codigo };
-      if (logoGuardada.md5) corpo.p_logo_tenho = logoGuardada.md5;
-      const p = await CT.pedir('/rest/v1/rpc/ct_pedido_publico', { metodo: 'POST', corpo });
-      if (p && p.estudio) {
-        // A logo só vem do servidor na primeira vez (ou quando o estúdio troca de logo).
-        if (p.estudio.logo == null && p.estudio.logo_md5 === logoGuardada.md5) p.estudio.logo = logoGuardada.logo;
-        else logoGuardada = { md5: p.estudio.logo_md5 || null, logo: p.estudio.logo || '' };
-      }
-      if (!p) return semPedido('Pedido não encontrado', 'Este link não corresponde a nenhum pedido. Peça o link de novo para a gente.');
-      diferencaRelogio = CT.data(p.agora).getTime() - Date.now();
-      desenhar(p);
-    } catch (e) {
-      if (primeira || !ultimo) semPedido('Não deu para carregar agora', e.status === 0 ? 'Sem conexão. Verifique a internet e tente de novo.' : 'Tente de novo em instantes.');
-    }
-  }
-  carregar(true);
-  // O mesmo link mostra sempre a situação atual: atualiza sozinho a cada 30 s e ao voltar para a página.
-  setInterval(() => { if (document.visibilityState === 'visible') carregar(false); }, 30000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') carregar(false); });
-})();
-</script>
+<script src="assets/pagina404.js?v=1"></script>
 </body>
 </html>

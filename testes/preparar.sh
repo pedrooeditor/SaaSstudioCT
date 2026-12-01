@@ -24,6 +24,8 @@ $P -d ct3 -f "$R/supabase/studioct.sql" 2>&1 | grep -v NOTICE || true
 SITE="$T/.site"; mkdir -p "$SITE/SaaSstudioCT"
 cp -r "$R/index.html" "$R/404.html" "$R/admin.html" "$R/assets" "$R/administrador" "$R/entrar" "$R/manifest.webmanifest" "$R/sw-painel.js" "$SITE/SaaSstudioCT/"
 cp "$T/config-teste.js" "$SITE/SaaSstudioCT/config.js"; cp "$R/404.html" "$SITE/404.html"
+# A política de segurança (CSP) das páginas só deixa falar com o Supabase de verdade; no teste, com o falso.
+sed -i "s#https://rdpraovrcfiiryklybiy.supabase.co#http://127.0.0.1:8803#g" "$SITE/SaaSstudioCT/index.html" "$SITE/SaaSstudioCT/404.html" "$SITE/SaaSstudioCT/admin.html" "$SITE/404.html"
 cd "$T"
 PGHOST="$D" CTDB=ct3 nohup node servidor-falso.js > .servidor.log 2>&1 &
 nohup node estatico.js "$SITE" 8793 > .estatico.log 2>&1 &

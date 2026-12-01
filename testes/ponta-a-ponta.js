@@ -21,7 +21,10 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   const errs = [];
   const nova = async (mobile) => {
     const c = await b.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 860 } });
-    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); return [c, p];
+    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
+    p.on('console', m => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) errs.push('CSP: ' + m.text()); });
+    p.on('requestfailed', r => { if (/blocked|csp/i.test(String(r.failure() && r.failure().errorText))) errs.push('bloqueado: ' + r.url()); });
+    return [c, p];
   };
   const entrar = async (p, email, senha) => {
     await p.goto(BASE + '/administrador/'); await p.waitForSelector('#lgEmail');
@@ -687,6 +690,38 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   await menu(desk, '#mPlataforma'); await desk.waitForSelector('.estudio-cartao');
   await desk.screenshot({ path: OUT + 'ct3-dono-pc.png' });
   ok(await ped.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'painel do dono: sem rolagem lateral no celular');
+  // ---------- Segurança: textos maliciosos entram só como texto (nada executa) ----------
+  {
+    const P1 = '<img src=x onerror=alert(1)>', P2 = '"><script>alert(1)</script>';
+    const alertas = []; const vigiar = p => p.on('dialog', d => { alertas.push(d.message()); d.dismiss(); });
+    vigiar(tel); await tel.reload(); await tel.waitForSelector('.resumo');
+    await tel.click('#btnNovo'); await tel.fill('#pTitulo', P1); await tel.fill('#pCliente', P2); await tel.fill('#pMsg', P1 + P2); await tel.fill('#pPrazo', '6'); await tel.fill('#pValor', '100');
+    await tel.click('#pCoresBox summary'); await esperar(tel, () => document.querySelectorAll('#pCores .cor-linha').length > 0);
+    await tel.click('#pCampos button[data-campo="nome"]');
+    await tel.click('#pColarNomes'); await tel.fill('#pColarCor', P2); await tel.fill('#pColarTexto', P1 + '\n' + P2); await tel.click('#pColarOk');
+    await tel.click('#btnSalvarPedido'); await esperar(tel, () => document.querySelector('#dlgLink').open);
+    const linkXss = await tel.inputValue('#lUrl'); await tel.click('#dlgLink [data-fechar]');
+    await tel.waitForTimeout(500);
+    const tp = await tel.evaluate(() => ({ imgs: document.querySelectorAll('img[src="x"]').length, scripts: document.querySelectorAll('#app script, .pedido script, dialog script').length, texto: document.querySelector('#lista').textContent }));
+    ok(tp.imgs === 0 && tp.scripts === 0 && tp.texto.includes(P1) && tp.texto.includes(P2), 'segurança (painel): título, cliente e nomes com <img onerror> e <script> aparecem como texto e nada é criado');
+    const [, cx] = await nova(true); vigiar(cx); await cx.goto(linkXss); await cx.waitForSelector('.acomp'); await cx.waitForTimeout(800);
+    const cp = await cx.evaluate(() => ({ imgs: document.querySelectorAll('img[src="x"]').length, scripts: document.querySelectorAll('.acomp script').length, texto: document.body.textContent }));
+    ok(cp.imgs === 0 && cp.scripts === 0 && cp.texto.includes(P1), 'segurança (página do cliente): o título malicioso aparece como texto e nada é criado');
+    ok(alertas.length === 0, 'segurança: nenhum alert() executou no painel nem na página do cliente (' + alertas.join(',') + ')');
+    ok(await cx.evaluate(() => [...document.querySelectorAll('a[target="_blank"]')].every(a => /noopener/.test(a.rel) && /noreferrer/.test(a.rel))), 'links que abrem em outra aba têm noopener noreferrer');
+    ok(await cx.evaluate(() => !!document.querySelector('meta[http-equiv="Content-Security-Policy"]') && !!document.querySelector('meta[name=referrer]')), 'a página do cliente tem a política de segurança (CSP) e o referrer');
+    const fonte = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    ok(['index.html', 'admin.html', '404.html'].every(f => /Content-Security-Policy" content="default-src 'none'; script-src 'self'[^"]*connect-src 'self' https:\/\/rdpraovrcfiiryklybiy\.supabase\.co;[^"]*object-src 'none'"/.test(fonte(f)) && /name="referrer" content="strict-origin-when-cross-origin"/.test(fonte(f))), 'os arquivos de verdade têm CSP (scripts só do site, conexão só com o Supabase) e referrer nas 3 páginas');
+    // painel não funciona dentro de iframe de outro site
+    const [, fr] = await nova(true); await fr.setContent('<iframe id="f" src="' + BASE + '/administrador/" width="390" height="800"></iframe>'); await fr.waitForTimeout(2500);
+    const filho = fr.frames().find(f => f !== fr.mainFrame());
+    ok(filho && await filho.evaluate(() => getComputedStyle(document.documentElement).display === 'none'), 'painel dentro de iframe de outro site fica escondido (clickjacking)');
+    // "Sair" limpa o login do aparelho
+    await tel.evaluate(() => sessionStorage.setItem('teste', '1'));
+    await tel.click('button[aria-label="Menu"]'); await tel.click('#btnSair'); await tel.waitForSelector('#lgEmail');
+    ok(await tel.evaluate(() => !localStorage.getItem('studioct.sessao.v1') && sessionStorage.length === 0), 'ao Sair, o login some do aparelho (localStorage e sessionStorage)');
+    ok(await tel.evaluate(() => CT.imgSegura('javascript:alert(1)') === '' && CT.imgSegura('data:image/png;base64,AAAA') !== '' && CT.imgSegura('data:text/html,<script>') === ''), 'logo/foto: javascript: e data:text/html são recusados');
+  }
   await require('./seguranca')(ok);   // permissões e isolamento entre estúdios no banco
   ok(errs.length === 0, 'sem erros de JavaScript ' + errs.join(' | '));
   await b.close();
