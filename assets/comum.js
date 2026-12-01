@@ -66,6 +66,7 @@
   async function sair() {
     try { if (sessao) await fetch(URL_BASE + '/auth/v1/logout', { method: 'POST', headers: { apikey: CHAVE, authorization: 'Bearer ' + sessao.access_token } }); } catch (_) {}
     sessao = null; ls.del(SESSAO_KEY);
+    try { sessionStorage.clear(); } catch (_) {}
   }
 
   // ---------- Datas e números em português ----------
@@ -135,6 +136,10 @@
     return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
   }
 
+  // Endereços que o usuário controla (logo, links): nunca "javascript:", "vbscript:" nem páginas em data:.
+  const urlSegura = v => !/^[\s\u0000-\u001f]*(javascript|vbscript|data:text|data:application)/i.test(String(v));
+  // Imagens (logo e fotos): só arquivo do site, https, ou imagem em data:/blob:.
+  const imgSegura = v => typeof v === 'string' && /^(assets\/[\w./-]+|https:\/\/[^\s"'<>]+|blob:[^\s]+|data:image\/(png|jpe?g|webp|gif|svg\+xml)[;,][^\s"'<>]*)$/i.test(v) ? v : '';
   const el = (tag, props = {}, ...filhos) => {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
@@ -142,6 +147,7 @@
       if (k === 'class') n.className = v;
       else if (k === 'text') n.textContent = v;
       else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (/^(href|src|action|formaction|xlink:href)$/i.test(k) && !urlSegura(v)) continue;
       else n.setAttribute(k, v === true ? '' : v);
     }
     const add = c => { if (Array.isArray(c)) c.forEach(add); else if (c != null && c !== false) n.append(c); };
@@ -186,13 +192,13 @@
   function logoEstudio(estudio, tamanho, classe) {
     const e = estudio || {};
     const prop = PROPORCAO_LOGO[e.logo];
-    if (e.logo) return el('img', { class: classe || '', src: e.logo, alt: e.nome || '', decoding: 'async',
+    if (imgSegura(e.logo)) return el('img', { class: classe || '', src: e.logo, alt: e.nome || '', decoding: 'async',
       style: `width:${tamanho}px;height:auto;max-height:${Math.round(tamanho * 1.25)}px;object-fit:contain` + (prop ? `;aspect-ratio:${prop}` : '') });
     const inicial = String(e.nome || '?').trim().charAt(0).toUpperCase() || '?';
     return el('span', { class: 'inicial ' + (classe || ''), 'aria-hidden': 'true', style: `width:${tamanho}px;height:${tamanho}px;font-size:${Math.round(tamanho * .45)}px`, text: inicial });
   }
   function iconeAba(estudio) {
-    if (!estudio || !estudio.logo) return;
+    if (!estudio || !imgSegura(estudio.logo)) return;
     document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = estudio.logo; l.removeAttribute('type'); });
   }
 
@@ -285,7 +291,7 @@
   }
 
   window.CT = {
-    configurado: Boolean(URL_BASE && CHAVE), URL_BASE, pedir, entrar, sair, guardarSessao, garantirToken,
+    configurado: Boolean(URL_BASE && CHAVE), URL_BASE, pedir, imgSegura, entrar, sair, guardarSessao, garantirToken,
     get sessao() { return sessao; }, ErroServidor, nf, moeda, data, duracao, prazoTexto, quando, diaHora, relativo,
     ETAPAS, NOME_ETAPA, ENVIO, envios, nomeEtapa, linkWhats, celular, formatarFone, el, aplicarCor, logoEstudio, iconeAba, COR_PADRAO, pagamento, dinheiro, lerDinheiro, impressora
   };
