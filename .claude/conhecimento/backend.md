@@ -11,7 +11,7 @@ manda um link e o cliente acompanha a produção, o prazo e o pagamento (Pix do 
 - Dono da plataforma: Pedro (`psimoes2704@gmail.com`, tabela `ct_admins`). O estúdio dele é o "StudioCT 3D" (apelido `studioct3d`), isento de pagamento.
 
 ## Arquivos
-- `supabase/studioct.sql`: o banco inteiro, idempotente (roda de novo sem perder dados). Organizado em "Versões" (v1 a v14).
+- `supabase/studioct.sql`: o banco inteiro, idempotente (roda de novo sem perder dados). Organizado em "Versões" (v1 a v15).
   Mudança nova = seção "Versão N" antes de `-- ADMINISTRADORES:`. Ao redefinir uma função que já existe, mude a **última** definição
   dela no arquivo (é a que vale). `ct_pedido_publico` e `ct_novo_codigo`, por exemplo, aparecem mais de uma vez.
 - `supabase/functions/cakto-webhook/index.ts`: recebe avisos da Cakto (assinatura HMAC `X-Cakto-Signature: v1=` sobre `{timestamp}.{corpo}`;
@@ -77,7 +77,7 @@ manda um link e o cliente acompanha a produção, o prazo e o pagamento (Pix do 
 - **Supabase Auth**: Redirect URLs já incluem nexostud.com.br e studioct3d.com.br. O site_url é do Montra 3D: não troque.
 
 ## Motores (use em vez de refazer na mão)
-- `bash testes/preparar.sh` + `node testes/ponta-a-ponta.js`: testes completos (rode o preparar antes de cada rodada).
+- `bash testes/preparar.sh` + `node testes/ponta-a-ponta.js`: testes completos (rode o preparar antes de cada rodada). No fim roda `testes/seguranca.js` (visitante não lê nada, estúdio A não mexe no B, lista exata de funções abertas a visitantes: função pública nova precisa entrar em `PUBLICAS_ANON` lá).
 - `python3 ferramentas/sql.py "select ..."`: consulta o banco de verdade.
 - `python3 ferramentas/backup.py`: backup de todas as tabelas `ct_*` (descobertas sozinhas, inclui `ct_pedido_fotos`) em 2 lugares: JSON em `~/nexo-backups/<data-hora>/` (fora do Git; some com o container) e cópias `nexo_backup.<tabela>_<AAAAMMDD_HHMMSS>` dentro do Supabase (schema fechado para o site, só os 10 mais recentes por tabela). Imprime linhas original x cópia e as permissões. As cópias em nexo_backup contêm segredos (ex.: cakto_segredo): nunca abra o schema para o site.
 - `bash ferramentas/aplicar-banco.sh`: backup + aplica `supabase/studioct.sql` no banco de verdade + confere as permissões de anon. Só com OK do CEO.

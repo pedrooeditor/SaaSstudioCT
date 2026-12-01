@@ -1226,6 +1226,35 @@ drop trigger if exists ct_checar_pai on public.ct_pedidos;
 create trigger ct_checar_pai before insert or update of pai_id on public.ct_pedidos for each row execute function public.ct_checar_pai();
 
 -- =====================================================================
+-- Versão 15 — segurança (auditoria): RLS forçada, search_path fixo, índices que faltavam
+-- =====================================================================
+-- 1) RLS "forçada" em todas as tabelas ct_*: vale até para o dono da tabela, se ele não tiver BYPASSRLS
+--    (no Supabase, postgres e service_role têm BYPASSRLS, então as funções e o webhook seguem funcionando).
+do $$
+declare t record;
+begin
+  for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'r' and c.relname like 'ct\_%' loop
+    execute format('alter table public.%I enable row level security', t.relname);
+    execute format('alter table public.%I force row level security', t.relname);
+  end loop;
+end $$;
+-- 2) Toda função ct_* com search_path fixo (as de apoio, "invoker", estavam sem).
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as assinatura from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'ct\_%' and (p.proconfig is null or not exists (
+                   select 1 from unnest(p.proconfig) c where c like 'search_path=%')) loop
+    execute format('alter function %s set search_path = public, extensions', f.assinatura);
+  end loop;
+end $$;
+-- 3) Índices nas chaves estrangeiras que faltavam (avisados pelo consultor de desempenho do Supabase).
+create index if not exists ct_cakto_eventos_estudio on public.ct_cakto_eventos (estudio_id);
+create index if not exists ct_sugestoes_estudio on public.ct_sugestoes (estudio_id);
+-- (O laço de permissões no fim do arquivo também fecha as funções de gatilho: ninguém precisa chamá-las por RPC.)
+
+-- =====================================================================
 -- ADMINISTRADORES: troque pelo seu e-mail (em minúsculas).
 -- =====================================================================
 insert into public.ct_admins (email) values ('psimoes2704@gmail.com') on conflict do nothing;
@@ -1244,10 +1273,10 @@ where not e.isento and exists (select 1 from public.ct_membros m join public.ct_
 do $$
 declare f record;
 begin
-  for f in select p.oid::regprocedure as assinatura from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  for f in select p.oid::regprocedure as assinatura, p.prorettype as rettype from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname like 'ct\_%' and p.proname not in ('ct_pedido_publico', 'ct_pode_cadastrar', 'ct_checkout_publico') loop
     execute format('revoke execute on function %s from public, anon', f.assinatura);
-    if f.assinatura::text like 'ct\_srv\_%' then
+    if f.assinatura::text like 'ct\_srv\_%' or f.rettype = 'trigger'::regtype then
       execute format('revoke execute on function %s from authenticated', f.assinatura);
       execute format('grant execute on function %s to service_role', f.assinatura);
     else

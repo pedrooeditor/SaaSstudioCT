@@ -687,6 +687,7 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   await menu(desk, '#mPlataforma'); await desk.waitForSelector('.estudio-cartao');
   await desk.screenshot({ path: OUT + 'ct3-dono-pc.png' });
   ok(await ped.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'painel do dono: sem rolagem lateral no celular');
+  await require('./seguranca')(ok);   // permissões e isolamento entre estúdios no banco
   ok(errs.length === 0, 'sem erros de JavaScript ' + errs.join(' | '));
   await b.close();
 })();
