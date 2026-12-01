@@ -62,6 +62,8 @@ A página se atualiza sozinha a cada 30 s.
 - 360–390 px sem rolagem lateral; botões de pelo menos 40 px; `aria-label` em botões só com ícone; foco visível.
 - Nada de biblioteca pesada. Animação só quando mostra algo real (e pausa fora da tela).
 - Não quebre pedidos/links antigos nem dados vazios. Não publique sem o OK do CEO.
+- Página nova ou script novo: **sem script inline** (a CSP bloqueia). O único inline é o do `<base>` em `404.html`, liberado por hash no CSP; se mudar, refaça o hash.
+- Mudou um arquivo de `assets/`: suba o `?v=` dele em todas as páginas que o carregam.
 
 ## Motores (use em vez de refazer na mão)
 - `bash testes/preparar.sh` + `node testes/ponta-a-ponta.js`: testes completos (rode o preparar antes de cada rodada). Acrescente verificações para o que mudou.
