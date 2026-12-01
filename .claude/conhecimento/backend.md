@@ -11,11 +11,10 @@ manda um link e o cliente acompanha a produção, o prazo e o pagamento (Pix do 
 - Dono da plataforma: Pedro (`psimoes2704@gmail.com`, tabela `ct_admins`). O estúdio dele é o "StudioCT 3D" (apelido `studioct3d`), isento de pagamento.
 
 ## Arquivos
-- `supabase/studioct.sql`: o banco inteiro, idempotente (roda de novo sem perder dados). Organizado em "Versões" (v1 a v15).
+- `supabase/studioct.sql`: o banco inteiro, idempotente (roda de novo sem perder dados). Organizado em "Versões" (v1 a v16).
   Mudança nova = seção "Versão N" antes de `-- ADMINISTRADORES:`. Ao redefinir uma função que já existe, mude a **última** definição
   dela no arquivo (é a que vale). `ct_pedido_publico` e `ct_novo_codigo`, por exemplo, aparecem mais de uma vez.
-- `supabase/functions/cakto-webhook/index.ts`: recebe avisos da Cakto (assinatura HMAC `X-Cakto-Signature: v1=` sobre `{timestamp}.{corpo}`;
-  aceita também o campo `secret` no corpo) e chama `ct_srv_cakto_receber`. Publicada sem exigir login (verify_jwt false).
+- `supabase/functions/cakto-webhook/index.ts`: recebe avisos da Cakto (só vale a assinatura HMAC `X-Cakto-Signature: v1=` sobre `{timestamp}.{corpo}` com `X-Cakto-Timestamp` até 5 min; o campo `secret` do corpo não vale mais) e, para cada aviso, chama `ct_srv_cakto_guardar` (grava o aviso bruto antes de tudo; só devolve erro se nem isso der) e `ct_srv_cakto_processar` (libera/corta o acesso; se falhar o aviso fica "recebido" e `ct_srv_cakto_reprocessar` tenta de novo no aviso seguinte). Só vale o produto `ct_plataforma.cakto_produto` (outro produto fica como "ignorado: outro produto"). `ct_srv_cakto_receber` é o atalho guardar+processar, usado nos testes. Publicada sem exigir login (verify_jwt false).
 - `config.js`: URL do Supabase e a chave pública (anon). Nunca coloque a service_role em arquivo.
 - `ferramentas/`: motores (veja abaixo). `testes/`: testes de ponta a ponta.
 
@@ -79,6 +78,7 @@ manda um link e o cliente acompanha a produção, o prazo e o pagamento (Pix do 
 ## Motores (use em vez de refazer na mão)
 - `bash testes/preparar.sh` + `node testes/ponta-a-ponta.js`: testes completos (rode o preparar antes de cada rodada). No fim roda `testes/seguranca.js` (visitante não lê nada, estúdio A não mexe no B, lista exata de funções abertas a visitantes: função pública nova precisa entrar em `PUBLICAS_ANON` lá).
 - `python3 ferramentas/sql.py "select ..."`: consulta o banco de verdade.
+- `python3 ferramentas/nexo-auth.py estado|aplicar|desfazer`: endurece o Auth (guarda os valores antigos). `aplicar` só com OK do CEO.
 - `python3 ferramentas/backup.py`: backup de todas as tabelas `ct_*` (descobertas sozinhas, inclui `ct_pedido_fotos`) em 2 lugares: JSON em `~/nexo-backups/<data-hora>/` (fora do Git; some com o container) e cópias `nexo_backup.<tabela>_<AAAAMMDD_HHMMSS>` dentro do Supabase (schema fechado para o site, só os 10 mais recentes por tabela). Imprime linhas original x cópia e as permissões. As cópias em nexo_backup contêm segredos (ex.: cakto_segredo): nunca abra o schema para o site.
 - `bash ferramentas/aplicar-banco.sh`: backup + aplica `supabase/studioct.sql` no banco de verdade + confere as permissões de anon. Só com OK do CEO.
 - `bash ferramentas/publicar.sh "mensagem"`: commit + push + espera o GitHub Pages publicar + confere o site no ar. Só com OK do CEO.
@@ -87,3 +87,10 @@ manda um link e o cliente acompanha a produção, o prazo e o pagamento (Pix do 
 ## Relatório ao CEO
 O que mudou (arquivos, funções, colunas), como testou e o resultado (quantos OK), riscos, e o que o front-end precisa saber
 (nomes de campos, formato do JSON, mensagens de erro).
+
+## Pendências de segurança (propostas, ainda não feitas)
+- **Limite de tentativas no link do cliente** (gravidade baixa): a chave curta tem 5 símbolos de 31 (~28,6 milhões de combinações; o atacante também precisa do apelido e do número do pedido, e só vê o andamento). Proposta: contador de tentativas falhas por apelido/IP (cabeçalho `x-forwarded-for`) em `ct_pedido_publico`, com bloqueio de 1 minuto; ou chave de 8 símbolos só nos pedidos novos.
+- **Cota por estúdio** (decisão do Pedro): hoje um estúdio logado grava pedidos e fotos (até 900 mil caracteres cada) sem limite. Proposta: máximo de pedidos por estúdio e/ou de fotos, com mensagem clara no painel.
+- **Captcha** no cadastro/login (precisa de conta externa e mudança no front).
+- **Auth** (preparado em `ferramentas/nexo-auth.py`, falta o OK do CEO para `aplicar`): senha mínima 10, 60 e-mails/hora, HIBP. Se subir a senha mínima, a tela de cadastro do front deve avisar "mínimo 10".
+- `ct_pode_cadastrar` (visitante) e `ct_email_liberado` deixam descobrir se um e-mail é cliente/membro; o cadastro precisa disso. Se virar problema, limitar a taxa.

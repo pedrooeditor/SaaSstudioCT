@@ -10,6 +10,7 @@ const api = (p, body) => fetch(API + p, { method: 'POST', headers: { apikey: 'ch
 const esperar = (p, fn, arg, ms = 15000) => p.waitForFunction(fn, arg, { timeout: ms });
 // Ações que ficam no "⋯" do cartão (Link do cliente, Editar, Atualizar...)
 const opcao = async (p, card, texto) => { await card.locator('button.mais-acoes').first().click(); await esperar(p, () => document.querySelector('#dlgAcoes').open); await p.locator('#dlgAcoes .lista-acoes button', { hasText: texto }).click(); };
+const PRODUTO_NEXO = '026c6c42-bb99-40ea-827b-fa13a5cfbcfe';   // produto do Nexo na Cakto (o webhook ignora os outros)
 const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido/1001-chave'
 
 (async () => {
@@ -637,7 +638,7 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   await esperar(pg, () => /Não encontramos uma compra/.test(document.querySelector('#lgMsg').textContent) && /PLANO123/.test((document.querySelector('#lgMsg a') || {}).href || ''));
   ok(/^https:\/\/pay\.cakto\.com\.br\/PLANO123\?email=pagante%40x\.com/.test(await pg.getAttribute('#lgMsg a', 'href')), 'sem compra: o link de assinar já vai com o e-mail preenchido no checkout');
   await pg.screenshot({ path: OUT + 'ct8-sem-compra.png' });
-  await api('/__tempo', { sql: "select ct_srv_cakto_receber('purchase_approved', $1::jsonb)", params: [JSON.stringify({ id: 'pedido-cakto-1', status: 'paid', customer: { email: 'Pagante@X.com' }, subscription: { id: 'sub-777', next_payment_date: new Date(Date.now() + 30 * 864e5).toISOString(), recurrence_period: 30 } })] });
+  await api('/__tempo', { sql: "select ct_srv_cakto_receber('purchase_approved', $1::jsonb)", params: [JSON.stringify({ product: { id: PRODUTO_NEXO }, id: 'pedido-cakto-1', status: 'paid', customer: { email: 'Pagante@X.com' }, subscription: { id: 'sub-777', next_payment_date: new Date(Date.now() + 30 * 864e5).toISOString(), recurrence_period: 30 } })] });
   await pg.click('button[type=submit]');
   await esperar(pg, () => /link de confirmação para pagante@x\.com/.test(document.querySelector('#lgMsg').textContent));
   ok(true, 'depois da compra na Cakto, o mesmo e-mail consegue criar a conta');
@@ -650,10 +651,10 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   ok(/Assinatura ativa/.test(await pg.textContent('#aCorpo')) && /renovação é automática/.test(await pg.textContent('#aCorpo')), '"Minha assinatura" mostra a assinatura ativa');
   await pg.click('#dlgAssinatura [data-fechar]');
   // Atraso: faixa vermelha; reembolso: bloqueia de novo
-  await api('/__tempo', { sql: "select ct_srv_cakto_receber('subscription_late', $1::jsonb)", params: [JSON.stringify({ id: 'pedido-cakto-2', subscription: { id: 'sub-777' } })] });
+  await api('/__tempo', { sql: "select ct_srv_cakto_receber('subscription_late', $1::jsonb)", params: [JSON.stringify({ product: { id: PRODUTO_NEXO }, id: 'pedido-cakto-2', subscription: { id: 'sub-777' } })] });
   await pg.reload(); await pg.waitForSelector('.faixa-plano.ruim');
   ok(/Pagamento atrasado/.test(await pg.textContent('.faixa-plano')), 'assinatura atrasada: faixa vermelha, mas o painel continua funcionando');
-  await api('/__tempo', { sql: "select ct_srv_cakto_receber('refund', $1::jsonb)", params: [JSON.stringify({ id: 'pedido-cakto-1', subscription: { id: 'sub-777' } })] });
+  await api('/__tempo', { sql: "select ct_srv_cakto_receber('refund', $1::jsonb)", params: [JSON.stringify({ product: { id: PRODUTO_NEXO }, id: 'pedido-cakto-1', subscription: { id: 'sub-777' } })] });
   await pg.reload(); await esperar(pg, () => /Pagamento devolvido/.test((document.querySelector('.login h1') || {}).textContent || ''));
   ok(true, 'reembolso: o painel volta a ficar bloqueado');
   const token = (await pg.getAttribute('.plano-caixa a', 'href')).split('callback=')[1];
@@ -662,7 +663,7 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
   // Voltando da Cakto com ?pago=: espera a confirmação e libera
   await pg.goto(BASE + '/administrador/?pago=' + token);
   await esperar(pg, () => /Confirmando o pagamento/.test((document.querySelector('.login h1') || {}).textContent || ''));
-  await api('/__tempo', { sql: "select ct_srv_cakto_receber('purchase_approved', $1::jsonb)", params: [JSON.stringify({ id: 'pedido-cakto-3', status: 'paid', callback: token, subscription: { id: 'sub-777', next_payment_date: new Date(Date.now() + 30 * 864e5).toISOString() } })] });
+  await api('/__tempo', { sql: "select ct_srv_cakto_receber('purchase_approved', $1::jsonb)", params: [JSON.stringify({ product: { id: PRODUTO_NEXO }, id: 'pedido-cakto-3', status: 'paid', callback: token, subscription: { id: 'sub-777', next_payment_date: new Date(Date.now() + 30 * 864e5).toISOString() } })] });
   await pg.waitForSelector('.resumo', { timeout: 30000 });
   ok(!/pago=/.test(pg.url()), 'voltando da Cakto: "Confirmando o pagamento" e o painel libera sozinho quando a Cakto confirma');
   // Painel do dono: situação de cada estúdio e ações manuais
@@ -722,6 +723,7 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
     ok(await tel.evaluate(() => !localStorage.getItem('studioct.sessao.v1') && sessionStorage.length === 0), 'ao Sair, o login some do aparelho (localStorage e sessionStorage)');
     ok(await tel.evaluate(() => CT.imgSegura('javascript:alert(1)') === '' && CT.imgSegura('data:image/png;base64,AAAA') !== '' && CT.imgSegura('data:text/html,<script>') === ''), 'logo/foto: javascript: e data:text/html são recusados');
   }
+  await require('./webhook')(ok);   // webhook da Cakto: assinatura, produto, aviso guardado antes de processar
   await require('./seguranca')(ok);   // permissões e isolamento entre estúdios no banco
   ok(errs.length === 0, 'sem erros de JavaScript ' + errs.join(' | '));
   await b.close();
