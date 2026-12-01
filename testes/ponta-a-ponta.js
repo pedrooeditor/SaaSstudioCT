@@ -712,6 +712,9 @@ const cod = link => decodeURIComponent(link.slice(BASE.length + 1)); // 'apelido
     ok(await cx.evaluate(() => !!document.querySelector('meta[http-equiv="Content-Security-Policy"]') && !!document.querySelector('meta[name=referrer]')), 'a página do cliente tem a política de segurança (CSP) e o referrer');
     const fonte = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     ok(['index.html', 'admin.html', '404.html'].every(f => /Content-Security-Policy" content="default-src 'none'; script-src 'self'[^"]*connect-src 'self' https:\/\/rdpraovrcfiiryklybiy\.supabase\.co;[^"]*object-src 'none'"/.test(fonte(f)) && /name="referrer" content="strict-origin-when-cross-origin"/.test(fonte(f))), 'os arquivos de verdade têm CSP (scripts só do site, conexão só com o Supabase) e referrer nas 3 páginas');
+    const [, sn] = await nova(true); await sn.goto(BASE + '/administrador/'); await sn.waitForSelector('#lgEmail'); await sn.click('button:has-text("Criar conta")');
+    await sn.fill('#lgEmail', 'novo@x.com'); await sn.fill('#lgSenha', 'abcdefghi'); await sn.fill('#lgSenha2', 'abcdefghi'); await sn.click('button[type=submit]');
+    ok(/pelo menos 10 caracteres/.test(await sn.textContent('#lgMsg')) && await sn.getAttribute('#lgSenha', 'minlength') === '10', 'criar conta: senha com 9 caracteres é recusada ("pelo menos 10 caracteres")');
     // painel não funciona dentro de iframe de outro site
     const [, fr] = await nova(true); await fr.setContent('<iframe id="f" src="' + BASE + '/administrador/" width="390" height="800"></iframe>'); await fr.waitForTimeout(2500);
     const filho = fr.frames().find(f => f !== fr.mainFrame());

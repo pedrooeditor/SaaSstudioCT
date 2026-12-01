@@ -166,7 +166,7 @@
     $('#btnNovo').hidden = true;
     const nova = modoLogin === 'nova', criar = modoLogin === 'criar';
     const email = el('input', { id: 'lgEmail', type: 'email', autocomplete: 'username', placeholder: 'voce@gmail.com', value: (CT.sessao && CT.sessao.email) || '' });
-    const senha = el('input', { id: 'lgSenha', type: 'password', autocomplete: criar || nova ? 'new-password' : 'current-password', minlength: '8' });
+    const senha = el('input', { id: 'lgSenha', type: 'password', autocomplete: criar || nova ? 'new-password' : 'current-password', minlength: criar || nova ? '10' : null });
     const senha2 = el('input', { id: 'lgSenha2', type: 'password', autocomplete: 'new-password' });
     const m = el('p', { class: 'msg ' + (tipo || ''), id: 'lgMsg', text: msg || '' });
     const botao = el('button', { class: 'btn btn-cor', type: 'submit', text: nova ? 'Salvar nova senha' : criar ? 'Criar conta' : 'Entrar' });
@@ -185,7 +185,7 @@
       const em = email.value.trim().toLowerCase(), s = senha.value;
       const falar = (t, k = 'ruim') => { m.textContent = t; m.className = 'msg ' + k; };
       if (!nova && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return falar('Digite um e-mail válido.');
-      if (s.length < 8) return falar('A senha precisa ter pelo menos 8 caracteres.');
+      if ((criar || nova) && s.length < 10) return falar('A senha precisa ter pelo menos 10 caracteres.');
       if ((criar || nova) && s !== senha2.value) return falar('As duas senhas não estão iguais.');
       botao.disabled = true;
       try {
